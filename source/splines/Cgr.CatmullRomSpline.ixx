@@ -1,0 +1,2996 @@
+﻿module;
+#include <cassert>
+
+export module Cgr.CatmullRomSpline;
+export import Cgr.Meta;
+export import Cgr.Types;
+export import std;
+
+
+export namespace Cgr
+{
+    class CatmullRomSpline {
+    public:
+        enum class Boundary { Opened, Closed };
+        enum class State { Valid, Invalid };
+        enum class [[nodiscard]]  Status { Success, InvalidParam, InvalidLength,
+            InvalidBoundingBox, InvalidArg, InvalidSpline, InvalidCalculation, Error };
+    public:
+        Status setPoints(
+            ForwardedAs<std::vector<Point3D>> auto&& points,
+            const Boundary boundary = Boundary::Opened)&;
+
+        Status pushPointFront(const Point3D& point)&;
+        Status pushPointBack(const Point3D& point)&;
+
+        Status insertPointBeforePointIndex(const std::size_t pointIndex, const Point3D& point)&;
+        Status insertPointAfterPointIndex(const std::size_t pointIndex, const Point3D& point)&;
+        Status insertPointAtParameter(const double tParam, const std::optional<Point3D>& point)&;
+        Status insertPointAtLength(const double length, const std::optional<Point3D>& point)&;
+        Status insertPointAtLengthRatio(const double ratio, const std::optional<Point3D>& point)&;
+        Status insertPointAtClosestPoint(const Point3D& targetPoint, const std::optional<Point3D>& point)&;
+        Status insertPointAtSegmentIndex(const std::size_t segmentIndex, const std::optional<Point3D>& point)&;
+
+        Status replacePoint(const std::size_t pointIndex, const Point3D& point)&;
+        Status removePoint(const std::size_t pointIndex)&;
+
+        Status reverse()&;
+
+        std::expected<Boundary, Status> boundary() const& noexcept;
+        Status setBoundary(const Boundary boundary)&;
+
+        std::expected<std::size_t, Status> pointsCount() const& noexcept;
+        std::expected<std::vector<Point3D>, Status> points() const&;
+        std::expected<std::span<const Point3D>, Status> pointsView() const& noexcept;
+        std::expected<std::vector<double>, Status> params() const&;
+        std::expected<std::vector<ParamLengthPoint>, Status> paramLengthPoints() const&;
+
+        std::expected<std::vector<BoundingBox3D>, Status> boundingBoxes() const&;
+        std::expected<BoundingBox3D, Status> totalBoundingBox() const& noexcept;
+
+        std::expected<BoundingBox3D, Status> segmentBoundingBox(
+            const std::size_t segmentIndex) const&;
+
+        std::expected<std::size_t, Status> pointIndexByParameter(const double tParam) const&;
+        std::expected<std::size_t, Status> pointIndexByLength(const double length) const&;
+        std::expected<std::size_t, Status> pointIndexByLengthRatio(const double ratio) const&;
+        std::expected<std::size_t, Status> pointIndexByClosestPoint(const Point3D& targetPoint) const&;
+
+        std::expected<std::vector<ParamPoint>, Status> adaptiveSample(
+            const double tolerance,
+            const std::optional<CameraLodSettings>& cameraLod = std::nullopt) const&;
+
+        std::expected<Point3D, Status> pointByPointIndex(const std::size_t pointIndex) const&;
+        std::expected<Point3D, Status> pointByParameter(const double tParam) const&;
+        std::expected<Point3D, Status> pointByLength(const double length) const&;
+        std::expected<Point3D, Status> pointByLengthRatio(const double ratio) const&;
+        std::expected<ParamPoint, Status> closestPoint(const Point3D& targetPoint) const&;
+
+        std::expected<std::size_t, Status> segmentsCount() const& noexcept;
+
+        std::expected<std::size_t, Status> segmentIndexByParameter(const double tParam) const&;
+        std::expected<std::size_t, Status> segmentIndexByLength(const double length) const&;
+        std::expected<std::size_t, Status> segmentIndexByLengthRatio(const double ratio) const&;
+        std::expected<std::size_t, Status> segmentIndexByClosestPoint(const Point3D& targetPoint) const&;
+
+        std::expected<double, Status> parameterByPointIndex(const std::size_t pointIndex) const&;
+        std::expected<double, Status> parameterByLength(const double length) const&;
+        std::expected<double, Status> parameterByLengthRatio(const double ratio) const&;
+        std::expected<double, Status> parameterByClosestPoint(const Point3D& targetPoint) const&;
+
+        std::expected<double, Status> length() const& noexcept;
+        std::expected<double, Status> lengthByPointIndex(const std::size_t pointIndex) const&;
+        std::expected<double, Status> lengthByParameter(const double tParam) const&;
+        std::expected<double, Status> lengthByLengthRatio(const double ratio) const&;
+        std::expected<double, Status> lengthRatioByLength(const double length) const&;
+        std::expected<double, Status> lengthByClosestPoint(const Point3D& targetPoint) const&;
+ 
+        std::expected<Vector3D, Status> tangentByPointIndex(
+            const std::size_t pointIndex,
+            const bool normalized = true) const&;
+
+        std::expected<Vector3D, Status> tangentByParameter(
+            const double tParam,
+            const bool normalized = true) const&;
+
+        std::expected<Vector3D, Status> tangentByLength(
+            const double length,
+            const bool normalized = true) const&;
+
+        std::expected<Vector3D, Status> tangentByLengthRatio(
+            const double ratio,
+            const bool normalized = true) const&;
+
+        std::expected<Vector3D, Status> tangentByClosestPoint(
+            const Point3D& targetPoint,
+            const bool normalized = true) const&;
+
+        std::expected<Vector3D, Status> normalByPointIndex(
+            const std::size_t pointIndex,
+            const bool normalized = true) const&;
+
+        std::expected<Vector3D, Status> normalByParameter(
+            const double tParam,
+            const bool normalized = true) const&;
+
+        std::expected<Vector3D, Status> normalByLength(
+            const double length,
+            const bool normalized = true) const&;
+
+        std::expected<Vector3D, Status> normalByLengthRatio(
+            const double ratio,
+            const bool normalized = true) const&;
+
+        std::expected<Vector3D, Status> normalByClosestPoint(
+            const Point3D& targetPoint,
+            const bool normalized = true) const&;
+
+        std::expected<double, Status> curvatureByPointIndex(const std::size_t pointIndex) const&;
+        std::expected<double, Status> curvatureByParameter(const double tParam) const&;
+        std::expected<double, Status> curvatureByLength(const double length) const&;
+        std::expected<double, Status> curvatureByLengthRatio(const double ratio) const&;
+        std::expected<double, Status> curvatureByClosestPoint(const Point3D& targetPoint) const&;
+
+        std::expected<TangentBasis, Status> basisByPointIndex(
+            const std::size_t pointIndex,
+            const CoordinateSystem system = CoordinateSystem::LeftHanded) const&;
+
+        std::expected<TangentBasis, Status> basisByParameter(
+            const double tParam,
+            const CoordinateSystem system = CoordinateSystem::LeftHanded) const&;
+
+        std::expected<TangentBasis, Status> basisByLength(
+            const double length,
+            const CoordinateSystem system = CoordinateSystem::LeftHanded) const&;
+
+        std::expected<TangentBasis, Status> basisByLengthRatio(
+            const double ratio,
+            const CoordinateSystem system = CoordinateSystem::LeftHanded) const&;
+
+        std::expected<TangentBasis, Status> basisByClosestPoint(
+            const Point3D& targetPoint,
+            const CoordinateSystem system = CoordinateSystem::LeftHanded) const&;
+
+        std::expected<std::vector<TangentBasisEx>, Status> adaptiveBasisesByParallelTransport(
+            const double tolerance,
+            const std::optional<CameraLodSettings>& cameraLod = std::nullopt,
+            const CoordinateSystem system = CoordinateSystem::LeftHanded) const&;
+
+        std::expected<std::vector<TangentBasisEx>, Status> adaptiveBasisesByWorldUp(
+            const double tolerance,
+            const std::optional<CameraLodSettings>& cameraLod = std::nullopt,
+            const BasisesWorldUpOrientation orientation = BasisesWorldUpOrientation::tParam,
+            const std::optional<std::reference_wrapper<const CatmullRomSpline>>& worldUpSpline = std::nullopt,
+            const CoordinateSystem system = CoordinateSystem::LeftHanded) const&;
+
+        State state() const& noexcept;
+    private:
+        Status parameterize()&;
+        Status calculateLength()&;
+
+        std::expected<double, Status> integrateSegmentLength(
+            const std::size_t segmentIndex, 
+            const double localT) const&;
+
+        std::expected<Vector3D, Status> interpolateDerivative(
+            const std::size_t segmentIndex,
+            const double globalT) const& noexcept;
+
+        std::expected<Vector3D, Status> interpolateSecondDerivative(
+            const std::size_t segmentIndex,
+            const double globalT) const& noexcept;
+
+        Status calculateBoundingBoxes()&;
+
+        std::expected<BoundingBox3D, Status> calculateSegmentBoundingBox(
+            const std::size_t segmentIndex) const&;
+
+        void calculateTotalBoundingBox()& noexcept;
+
+        void adaptiveSample(
+            const std::size_t segmentIndex,
+            const Point3D& pA,
+            const Point3D& pB,
+            const double tA,
+            const double tB,
+            std::vector<ParamPoint>& points,
+            const double tolerance,
+            const std::size_t currentDepth) const&;
+
+        double calculateSegmentTolerance(
+            const double baseTolerance,
+            const BoundingBox3D& segmentBox,
+            const CameraLodSettings& cameraLod) const&;
+
+        std::expected<Point3D, Status> interpolate(
+            const std::size_t segmentIndex, 
+            const double globalT) const&;
+
+        std::expected<std::pair<double, double>, Status> goldenRatioRefinement(
+            const std::size_t segmentIndex,
+            const Point3D& targetPoint,
+            const std::size_t iterations) const&;
+    private:
+        Boundary boundary_{ Boundary::Opened };
+        std::vector<Point3D> points_;
+        std::vector<double> params_;
+        std::vector<double> cumulativeLengths_;
+        double length_{};
+        std::vector<BoundingBox3D> boundingBoxes_;
+        BoundingBox3D totalBoundingBox_;
+        State state_{ State::Invalid };
+    };
+}
+
+namespace Cgr
+{
+    CatmullRomSpline::Status CatmullRomSpline::setPoints(
+        ForwardedAs<std::vector<Point3D>> auto&& points, 
+        const Boundary boundary)&
+    {
+        if (boundary != Boundary::Opened && boundary != Boundary::Closed) {
+            return Status::InvalidArg;
+        }
+
+        const auto minCountRequired = (boundary == Boundary::Opened ? 2 : 3);
+
+        if (points.size() < minCountRequired) {
+            return Status::InvalidArg;
+        }
+
+        for (const auto& point : points) {
+            if (!point.isFinite()) {
+                return Status::InvalidArg;
+            }
+        }
+
+        auto copy = std::forward<decltype(points)>(points);
+
+        const auto [first, last] = std::ranges::unique(copy, std::equal_to<>{});
+        copy.erase(first, last);
+
+        if (boundary == Boundary::Closed &&
+            copy.size() > 1 &&
+            copy.front() == copy.back())
+        {
+            copy.pop_back();
+        }
+
+        if (copy.size() < minCountRequired) {
+            return Status::InvalidArg;
+        }
+
+        copy.reserve(copy.size() + minCountRequired);
+
+        state_ = State::Invalid;
+        points_ = std::move(copy);
+        params_.clear();
+        cumulativeLengths_.clear();
+        length_ = {};
+        boundingBoxes_.clear();
+        totalBoundingBox_.max = {};
+        totalBoundingBox_.min = {};
+
+        const auto& firstPoint = points_.front();
+        const auto& secondPoint = points_[1];
+        const auto& lastPoint = points_.back();
+
+        if (boundary == Boundary::Opened) {
+            const auto& penultimatePoint = points_[points_.size() - 2];
+
+            const auto firstControl = firstPoint * 2.0 - secondPoint;
+            const auto lastControl = lastPoint * 2.0 - penultimatePoint;
+
+            if (!firstControl.isFinite() || !lastControl.isFinite()) {
+                points_.clear();
+                return Status::InvalidArg;
+            }
+
+            points_.insert(points_.begin(), firstControl);
+            points_.push_back(lastControl);
+        }
+        else {
+            const auto firstControl = lastPoint;
+            const auto penultimateControl = firstPoint;
+            const auto lastControl = secondPoint;
+            
+            points_.insert(points_.begin(), firstControl);
+            points_.push_back(penultimateControl);
+            points_.push_back(lastControl);
+        }
+
+        auto status = parameterize();
+        if (status != Status::Success) {
+            points_.clear();
+            params_.clear();
+            return Status::InvalidParam;
+        }
+
+        const auto strictlyIncreasing = std::ranges::adjacent_find(
+            params_,
+            std::greater_equal<>{}) == params_.end();
+
+        if (!strictlyIncreasing ||
+            !(params_[params_.size() - 2] > params_[1]))
+        {
+            points_.clear();
+            params_.clear();
+            return Status::InvalidParam;
+        }
+
+        status = calculateLength();
+        if (status != Status::Success) {
+            points_.clear();
+            params_.clear();
+            cumulativeLengths_.clear();
+            length_ = {};
+            return Status::InvalidLength;
+        }
+
+        status = calculateBoundingBoxes();
+        if (status != Status::Success) {
+            points_.clear();
+            params_.clear();
+            cumulativeLengths_.clear();
+            length_ = {};
+            boundingBoxes_.clear();
+            return Status::InvalidBoundingBox;
+        }
+
+        calculateTotalBoundingBox();
+
+        boundary_ = boundary;
+        state_ = State::Valid;
+        return Status::Success;
+    }
+
+    CatmullRomSpline::Status CatmullRomSpline::parameterize()& {
+        assert(
+            points_.size() >= 4 && 
+            "Spline must have at least 4 points (including phantom points)");
+
+        assert(
+            params_.empty() &&
+            "params_ must be cleared before parameterization");
+
+        params_.reserve(points_.size());
+        params_.push_back(0.0);
+
+        const auto numPoints = points_.size();
+
+        for (std::size_t i{ 1 }; i < numPoints; ++i) {
+            const auto step = std::sqrt(points_[i - 1].distanceTo(points_[i]));
+            const auto nextParam = params_.back() + step;
+
+            if (!std::isfinite(nextParam)) {
+                return Status::InvalidCalculation;
+            }
+
+            params_.push_back(nextParam);
+        }
+
+        const auto startDistance = params_[1];
+        const auto endDistance = params_[numPoints - 2];
+        const auto liveDistance = endDistance - startDistance;
+
+        if (!std::isfinite(liveDistance) || liveDistance <= 0.0) {
+            return Status::InvalidCalculation;
+        }
+
+        const auto invLiveDistance = 1.0 / liveDistance;
+        if (!std::isfinite(invLiveDistance)) {
+            return Status::InvalidCalculation;
+        }
+
+        for (auto& param : params_) {
+            param = (param - startDistance) * invLiveDistance;
+        }
+
+        return Status::Success;
+    }
+
+    CatmullRomSpline::Status CatmullRomSpline::calculateLength()& {
+        assert(
+            points_.size() >= 4 &&
+            "Spline must have at least 4 points (including phantom points)");
+
+        assert(
+            params_.size() == points_.size() && 
+            "parameterize() must be called before calculateLength()");
+
+        assert(
+            cumulativeLengths_.empty() && 
+            "cumulativeLengths_ must be cleared before calculation");
+
+        const auto numSegments = points_.size() - 3;
+
+        cumulativeLengths_.reserve(numSegments + 1);
+        cumulativeLengths_.push_back(0.0);
+
+        for (std::size_t segmentIndex{ 1 }; segmentIndex <= numSegments; ++segmentIndex) {
+            const auto segmentLength = integrateSegmentLength(segmentIndex, 1.0);
+            if (!segmentLength) {
+                return Status::InvalidCalculation;
+            }
+            
+            if (!std::isfinite(*segmentLength) || *segmentLength <= 0.0) {
+                return Status::InvalidCalculation;
+            }
+
+            const auto total = cumulativeLengths_.back() + *segmentLength;
+            if (!std::isfinite(total) ||
+                total <= cumulativeLengths_.back())
+            {
+                return Status::InvalidCalculation;
+            }
+
+            cumulativeLengths_.push_back(total);
+        }
+
+        length_ = cumulativeLengths_.back();
+
+        return Status::Success;
+    }
+
+    std::expected<double, CatmullRomSpline::Status> CatmullRomSpline::integrateSegmentLength(
+        const std::size_t segmentIndex,
+        const double localT) const&
+    {
+        assert(
+            points_.size() >= 4 && 
+            params_.size() == points_.size() && 
+            "Spline points and params must be initialized");
+
+        assert(
+            segmentIndex >= 1 && 
+            segmentIndex + 2 < points_.size() && 
+            "segmentIndex is out of valid segment range");
+
+        assert(
+            std::isfinite(localT) && 
+            localT >= 0.0 && 
+            localT <= 1.0 && "localT must be finite and within [0.0, 1.0]");
+
+        static constexpr std::array<double, 5> nodes{
+            0.0469100770306680,
+            0.2307653449471585,
+            0.5000000000000000,
+            0.7692346550528415,
+            0.9530899229693320
+        };
+
+        static constexpr std::array<double, 5> weights{
+            0.1184634425280945,
+            0.2393143352496832,
+            0.2844444444444444,
+            0.2393143352496832,
+            0.1184634425280945
+        };
+
+        if (localT == 0.0) {
+            return 0.0;
+        }
+
+        const auto t1 = params_[segmentIndex];
+        const auto t2 = params_[segmentIndex + 1];
+
+        assert(
+            std::isfinite(t1) &&
+            std::isfinite(t2) && 
+            t1 < t2 && 
+            "Segment knots must be finite and strictly increasing");
+
+        double integral{};
+        const auto count = nodes.size();
+        const auto scaledSpan = localT * (t2 - t1);
+
+        for (std::size_t i{}; i < count; ++i) {
+            const auto globalT = t1 + scaledSpan * nodes[i];
+            if (!std::isfinite(globalT)) {
+                return std::unexpected{ Status::InvalidCalculation };
+            }
+
+            const auto velocity = interpolateDerivative(segmentIndex, globalT);
+            if (!velocity) {
+                return std::unexpected{ velocity.error() };
+            }
+
+            if (!velocity->isFinite()) {
+                return std::unexpected{ Status::InvalidCalculation };
+            }
+
+            const auto speed = velocity->magnitude();
+            if (!std::isfinite(speed)) {
+                return std::unexpected{ Status::InvalidCalculation };
+            }
+
+            integral += weights[i] * speed;
+            if (!std::isfinite(integral)) {
+                return std::unexpected{ Status::InvalidCalculation };
+            }
+        }
+
+        const auto result = localT * integral;
+        if (!std::isfinite(result)) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        return result;
+    }
+
+    std::expected<Vector3D, CatmullRomSpline::Status> CatmullRomSpline::interpolateDerivative(
+        const std::size_t segmentIndex,
+        const double globalT) const& noexcept
+    {
+        assert(
+            points_.size() >= 4 &&
+            params_.size() == points_.size() &&
+            "Spline points and params must be initialized");
+
+        assert(
+            segmentIndex >= 1 &&
+            segmentIndex + 2 < points_.size() &&
+            "segmentIndex is out of valid segment range");
+
+        assert(std::isfinite(globalT) && "globalT must be finite");
+
+        struct ValueDerivative {
+            Point3D value;
+            Vector3D derivative;
+        };
+
+        const auto& p0 = points_[segmentIndex - 1];
+        const auto& p1 = points_[segmentIndex];
+        const auto& p2 = points_[segmentIndex + 1];
+        const auto& p3 = points_[segmentIndex + 2];
+
+        const auto t0 = params_[segmentIndex - 1];
+        const auto t1 = params_[segmentIndex];
+        const auto t2 = params_[segmentIndex + 1];
+        const auto t3 = params_[segmentIndex + 2];
+
+        assert(
+            std::isfinite(t0) &&
+            std::isfinite(t1) &&
+            std::isfinite(t2) &&
+            std::isfinite(t3) &&
+            t0 < t1 &&
+            t1 < t2 &&
+            t2 < t3 &&
+            "Segment knots must be finite and strictly increasing");
+
+        const auto du = t2 - t1;
+        if (!std::isfinite(du)) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        const auto blendInitial = [&](
+            const Point3D& a, 
+            const Point3D& b,
+            const double ta, 
+            const double tb) noexcept -> ValueDerivative 
+        {
+            const auto denominator = tb - ta;
+            const auto wa = (tb - globalT) / denominator;
+            const auto wb = (globalT - ta) / denominator;
+
+            return {
+                a * wa + b * wb,
+                (b - a) * (du / denominator)
+            };
+        };
+
+        const auto blend = [&](
+            const ValueDerivative& a, 
+            const ValueDerivative& b,
+            const double ta,
+            const double tb) noexcept -> ValueDerivative 
+        {
+            const auto denominator = tb - ta;
+            const auto wa = (tb - globalT) / denominator;
+            const auto wb = (globalT - ta) / denominator;
+
+            return {
+                a.value * wa + b.value * wb,
+                a.derivative * wa
+                    + b.derivative * wb
+                    + (b.value - a.value) * (du / denominator)
+            };
+        };
+
+        const auto a1 = blendInitial(p0, p1, t0, t1);
+        const auto a2 = blendInitial(p1, p2, t1, t2);
+        const auto a3 = blendInitial(p2, p3, t2, t3);
+
+        const auto b1 = blend(a1, a2, t0, t2);
+        const auto b2 = blend(a2, a3, t1, t3);
+
+        const auto result = blend(b1, b2, t1, t2);
+
+        if (!result.derivative.isFinite()) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+  
+        return result.derivative;
+    }
+
+    std::expected<Vector3D, CatmullRomSpline::Status> CatmullRomSpline::interpolateSecondDerivative(
+        const std::size_t segmentIndex,
+        const double globalT) const& noexcept
+    {
+        assert(
+            points_.size() >= 4 &&
+            params_.size() == points_.size() &&
+            "Spline points and params must be initialized");
+
+        assert(
+            segmentIndex >= 1 &&
+            segmentIndex + 2 < points_.size() &&
+            "segmentIndex is out of valid segment range");
+
+        assert(std::isfinite(globalT) && "globalT must be finite");
+
+        const auto& p0 = points_[segmentIndex - 1];
+        const auto& p1 = points_[segmentIndex];
+        const auto& p2 = points_[segmentIndex + 1];
+        const auto& p3 = points_[segmentIndex + 2];
+
+        const auto t0 = params_[segmentIndex - 1];
+        const auto t1 = params_[segmentIndex];
+        const auto t2 = params_[segmentIndex + 1];
+        const auto t3 = params_[segmentIndex + 2];
+
+        const auto dt1 = t1 - t0;
+        const auto dt2 = t2 - t1;
+        const auto dt3 = t3 - t2;
+        const auto dt20 = t2 - t0;
+        const auto dt31 = t3 - t1;
+
+        assert(
+            std::isfinite(dt1) && dt1 > 0.0 &&
+            std::isfinite(dt2) && dt2 > 0.0 &&
+            std::isfinite(dt3) && dt3 > 0.0 &&
+            std::isfinite(dt20) && dt20 > 0.0 &&
+            std::isfinite(dt31) && dt31 > 0.0 &&
+            "Segment knot intervals must be finite and strictly positive");
+
+        const auto chord01 = (p1 - p0) / dt1;
+        const auto chord12 = (p2 - p1) / dt2;
+        const auto chord23 = (p3 - p2) / dt3;
+        const auto chord02 = (p2 - p0) / dt20;
+        const auto chord13 = (p3 - p1) / dt31;
+
+        if (!chord01 || !chord12 || !chord23 || !chord02 || !chord13) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        const auto v1 = *chord01 - *chord02 + *chord12;
+        const auto v2 = *chord12 - *chord13 + *chord23;
+
+        const auto m1 = v1 * dt2;
+        const auto m2 = v2 * dt2;
+
+        const auto u = (globalT - t1) / dt2;
+
+        const auto a3 = (p1 * 2.0) - (p2 * 2.0) + m1 + m2; 
+        const auto a2 = (p1 * -3.0) + (p2 * 3.0) - (m1 * 2.0) - m2;
+
+        const auto localSecondDerivative = (a3 * (6.0 * u)) + (a2 * 2.0);
+
+        const auto firstDiv = localSecondDerivative / dt2;
+        if (!firstDiv) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        const auto result = *firstDiv / dt2;
+        if (!result) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        return *result;
+    }
+
+    CatmullRomSpline::Status CatmullRomSpline::calculateBoundingBoxes()& {
+        assert(
+            points_.size() >= 4 &&
+            params_.size() == points_.size() &&
+            "Spline points and params must be initialized");
+
+        assert(
+            boundingBoxes_.empty() &&
+            "boundingBoxes_ must be cleared before calculation");
+        
+        const auto segmentsCount = points_.size() - 3;
+
+        for (std::size_t i{ 1 }; i <= segmentsCount; ++i) {
+            const auto box = calculateSegmentBoundingBox(i);
+            if (!box) {
+                return box.error();
+            }
+
+            if (!box->isValid()) {
+                return Status::InvalidCalculation;
+            }
+
+            boundingBoxes_.push_back(*box);
+        }
+
+        return Status::Success;
+    }
+
+    std::expected<BoundingBox3D, CatmullRomSpline::Status> CatmullRomSpline::calculateSegmentBoundingBox(
+        const std::size_t segmentIndex) const&
+    {
+        assert(
+            points_.size() >= 4 &&
+            params_.size() == points_.size() &&
+            "Spline points and params must be initialized");
+
+        assert(
+            segmentIndex >= 1 &&
+            segmentIndex + 2 < points_.size() &&
+            "segmentIndex is out of valid segment range");
+
+        const auto& p0 = points_[segmentIndex - 1];
+        const auto& p1 = points_[segmentIndex];
+        const auto& p2 = points_[segmentIndex + 1];
+        const auto& p3 = points_[segmentIndex + 2];
+
+        const auto t0 = params_[segmentIndex - 1];
+        const auto t1 = params_[segmentIndex];
+        const auto t2 = params_[segmentIndex + 1];
+        const auto t3 = params_[segmentIndex + 2];
+
+        const auto dt1 = t1 - t0;
+        const auto dt2 = t2 - t1;
+        const auto dt3 = t3 - t2;
+        const auto dt20 = t2 - t0;
+        const auto dt31 = t3 - t1;
+
+        assert(
+            std::isfinite(dt1) && dt1 > 0.0 &&
+            std::isfinite(dt2) && dt2 > 0.0 &&
+            std::isfinite(dt3) && dt3 > 0.0 &&
+            std::isfinite(dt20) && dt20 > 0.0 &&
+            std::isfinite(dt31) && dt31 > 0.0 &&
+            "Segment knot intervals must be finite and strictly positive");
+
+        const auto chord01 = (p1 - p0) / dt1;
+        const auto chord12 = (p2 - p1) / dt2;
+        const auto chord23 = (p3 - p2) / dt3;
+        const auto chord02 = (p2 - p0) / dt20;
+        const auto chord13 = (p3 - p1) / dt31;
+
+        if (!chord01 || !chord12 || !chord23 || !chord02 || !chord13) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        const auto v1 = *chord01 - *chord02 + *chord12;
+        const auto v2 = *chord12 - *chord13 + *chord23;
+
+        const auto m1 = v1 * dt2;
+        const auto m2 = v2 * dt2;
+
+        const auto a3 = (p1 * 2.0) - (p2 * 2.0) + m1 + m2;
+        const auto a2 = (p1 * -3.0) + (p2 * 3.0) - (m1 * 2.0) - m2;
+        const auto a1 = m1;
+        const auto a0 = p1;
+
+        const auto checkAxisExtremums = [&](
+            const double cv3, 
+            const double cv2,
+            const double cv1, 
+            const double cv0, 
+            double& axisMin, 
+            double& axisMax) -> bool
+        {
+            const auto A = 3.0 * cv3;
+            const auto B = 2.0 * cv2;
+            const auto C = cv1;
+
+            if (!std::isfinite(A) || !std::isfinite(B) || !std::isfinite(C)) {
+                return false;
+            }
+
+            if (std::abs(A) < 1e-9) {
+                if (std::abs(B) > 1e-9) {
+                    const auto u = -C / B;
+                    if (u > 0.0 && u < 1.0) {
+                        const auto p = (cv2 * u + cv1) * u + cv0;
+                        axisMin = std::min(axisMin, p);
+                        axisMax = std::max(axisMax, p);
+                    }
+                }
+                return true;
+            }
+
+            const auto discriminant = B * B - 4.0 * A * C;
+            if (!std::isfinite(discriminant)) {
+                return false;
+            }
+
+            if (discriminant >= 0.0) {
+                const auto sqrtD = std::sqrt(discriminant);
+                const auto inv2A = 0.5 / A;
+                const auto u1 = (-B + sqrtD) * inv2A;
+                const auto u2 = (-B - sqrtD) * inv2A;
+
+                if (u1 > 0.0 && u1 < 1.0) {
+                    const auto p = ((cv3 * u1 + cv2) * u1 + cv1) * u1 + cv0;
+                    axisMin = std::min(axisMin, p);
+                    axisMax = std::max(axisMax, p);
+                }
+
+                if (u2 > 0.0 && u2 < 1.0) {
+                    const auto p = ((cv3 * u2 + cv2) * u2 + cv1) * u2 + cv0;
+                    axisMin = std::min(axisMin, p);
+                    axisMax = std::max(axisMax, p);
+                }
+            }
+
+            return true;
+        };
+
+        auto minX = std::min(p1.x, p2.x);
+        auto maxX = std::max(p1.x, p2.x);
+
+        auto minY = std::min(p1.y, p2.y);
+        auto maxY = std::max(p1.y, p2.y);
+
+        auto minZ = std::min(p1.z, p2.z);
+        auto maxZ = std::max(p1.z, p2.z);
+
+        if (!checkAxisExtremums(a3.x, a2.x, a1.x, a0.x, minX, maxX) ||
+            !checkAxisExtremums(a3.y, a2.y, a1.y, a0.y, minY, maxY) ||
+            !checkAxisExtremums(a3.z, a2.z, a1.z, a0.z, minZ, maxZ))
+        {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        const BoundingBox3D result{
+            .min{ minX, minY, minZ },
+            .max{ maxX, maxY, maxZ }
+        };
+
+        if (!result.isValid()) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        return result;
+    }
+
+    void CatmullRomSpline::calculateTotalBoundingBox()& noexcept {
+        assert(
+            !boundingBoxes_.empty() &&
+            "boundingBoxes_ must not be empty before calculating total bounding box");
+
+        auto minX = std::numeric_limits<double>::max();
+        auto minY = minX;
+        auto minZ = minX;
+
+        auto maxX = std::numeric_limits<double>::lowest();
+        auto maxY = maxX;
+        auto maxZ = maxX;
+
+        for (const auto& box : boundingBoxes_) {
+            assert(box.isValid() && "Segment bounding box must be valid");
+
+            minX = std::min(minX, box.min.x);
+            minY = std::min(minY, box.min.y);
+            minZ = std::min(minZ, box.min.z);
+
+            maxX = std::max(maxX, box.max.x);
+            maxY = std::max(maxY, box.max.y);
+            maxZ = std::max(maxZ, box.max.z);
+        }
+
+        totalBoundingBox_ = BoundingBox3D{
+            .min{ minX, minY, minZ },
+            .max{ maxX, maxY, maxZ }
+        };
+
+        assert(totalBoundingBox_.isValid() && "Total bounding box must be valid");
+    }
+
+    CatmullRomSpline::Status CatmullRomSpline::pushPointFront(const Point3D& point)& {
+        if (state_ == State::Invalid) {
+            return Status::InvalidSpline;
+        }
+
+        if (!point.isFinite()) {
+            return Status::InvalidArg;
+        }
+
+        auto currentPoints = points();
+        if (!currentPoints) {
+            return currentPoints.error();
+        }
+
+        std::vector<Point3D> copy;
+        copy.reserve(currentPoints->size() + 1);
+        copy.push_back(point);
+        copy.append_range(*currentPoints);
+
+        return setPoints(std::move(copy), boundary_);
+    }
+
+    CatmullRomSpline::Status CatmullRomSpline::pushPointBack(const Point3D& point)& {
+        if (state_ == State::Invalid) {
+            return Status::InvalidSpline;
+        }
+
+        if (!point.isFinite()) {
+            return Status::InvalidArg;
+        }
+
+        auto currentPoints = points();
+        if (!currentPoints) {
+            return currentPoints.error();
+        }
+
+        auto copy = std::move(*currentPoints);
+        copy.push_back(point);
+
+        return setPoints(std::move(copy), boundary_);
+    }
+
+    CatmullRomSpline::Status CatmullRomSpline::insertPointBeforePointIndex(
+        const std::size_t pointIndex, 
+        const Point3D& point)&
+    {
+        const auto count = pointsCount();
+        if (!count) {
+            return Status::InvalidArg;
+        }
+
+        const auto clampedIndex = std::clamp(pointIndex, std::size_t{ 0 }, *count - 1);
+
+        if (!point.isFinite()) {
+            return Status::InvalidArg;
+        }
+
+        auto currentPoints = points();
+        if (!currentPoints) {
+            return currentPoints.error();
+        }
+
+        auto copy = std::move(*currentPoints);
+        copy.insert(copy.begin() + static_cast<std::ptrdiff_t>(clampedIndex), point);
+
+        return setPoints(std::move(copy), boundary_);
+    }
+
+    CatmullRomSpline::Status CatmullRomSpline::insertPointAfterPointIndex(
+        const std::size_t pointIndex,
+        const Point3D& point)&
+    {
+        const auto count = pointsCount();
+        if (!count) {
+            return Status::InvalidArg;
+        }
+
+        const auto clampedIndex = std::clamp(pointIndex, std::size_t{ 0 }, *count - 1);
+
+        if (!point.isFinite()) {
+            return Status::InvalidArg;
+        }
+
+        auto currentPoints = points();
+        if (!currentPoints) {
+            return currentPoints.error();
+        }
+
+        auto copy = std::move(*currentPoints);
+        copy.insert(copy.begin() + static_cast<std::ptrdiff_t>(clampedIndex + 1), point);
+
+        return setPoints(std::move(copy), boundary_);
+    }
+
+    CatmullRomSpline::Status CatmullRomSpline::insertPointAtParameter(
+        const double tParam, 
+        const std::optional<Point3D>& point)&
+    {
+        if (state_ == State::Invalid) {
+            return Status::InvalidSpline;
+        }
+
+        if (!std::isfinite(tParam)) {
+            return Status::InvalidArg;
+        }
+
+        if (point && !point->isFinite()) {
+            return Status::InvalidArg;
+        }
+
+        Point3D targetPoint;
+
+        if (point) {
+            targetPoint = *point;
+        }
+        else {
+            const auto paramPoint = pointByParameter(tParam);
+            if (!paramPoint) {
+                return paramPoint.error();
+            }
+            targetPoint = *paramPoint;
+        }
+
+        auto currentPoints = points();
+        if (!currentPoints) {
+            return currentPoints.error();
+        }
+
+        const auto segmentIndex = segmentIndexByParameter(tParam);
+        if (!segmentIndex) {
+            return segmentIndex.error();
+        }
+
+        auto copy = std::move(*currentPoints);
+        copy.insert(copy.begin() + static_cast<std::ptrdiff_t>(*segmentIndex + 1), targetPoint);
+
+        return setPoints(std::move(copy), boundary_);
+    }
+
+    CatmullRomSpline::Status CatmullRomSpline::insertPointAtLength(
+        const double length, 
+        const std::optional<Point3D>& point)&
+    {
+        const auto globalT = parameterByLength(length);
+        if (!globalT) {
+            return globalT.error();
+        }
+
+        return insertPointAtParameter(*globalT, point);
+    }
+
+    CatmullRomSpline::Status CatmullRomSpline::insertPointAtLengthRatio(
+        const double ratio, 
+        const std::optional<Point3D>& point)&
+    {
+        if (!std::isfinite(ratio)) {
+            return Status::InvalidArg;
+        }
+
+        const auto clampedRatio = std::clamp(ratio, 0.0, 1.0);
+        return insertPointAtLength(clampedRatio * length_, point);
+    }
+
+    CatmullRomSpline::Status CatmullRomSpline::insertPointAtClosestPoint(
+        const Point3D& targetPoint, 
+        const std::optional<Point3D>& point)&
+    {
+        const auto globalT = parameterByClosestPoint(targetPoint);
+        if (!globalT) {
+            return globalT.error();
+        }
+
+        return insertPointAtParameter(*globalT, point);
+    }
+
+    CatmullRomSpline::Status CatmullRomSpline::insertPointAtSegmentIndex(
+        const std::size_t segmentIndex,
+        const std::optional<Point3D>& point)&
+    {
+        const auto count = segmentsCount();
+        if (!count) {
+            return Status::InvalidArg;
+        }
+
+        const auto internalSegmentIndex = 
+            std::clamp(segmentIndex, std::size_t{ 0 }, *count) + 1;
+
+        if (point && !point->isFinite()) {
+            return Status::InvalidArg;
+        }
+
+        Point3D targetPoint;
+
+        if (point) {
+            targetPoint = *point;
+        }
+        else {
+            const auto t1 = params_[internalSegmentIndex];
+            const auto t2 = params_[internalSegmentIndex + 1];
+            const auto halfT = t1 * 0.5 + t2 * 0.5;
+
+            const auto paramPoint = interpolate(internalSegmentIndex, halfT);
+            if (!paramPoint) {
+                return paramPoint.error();
+            }
+
+            targetPoint = *paramPoint;
+        }
+
+        auto currentPoints = points();
+        if (!currentPoints) {
+            return currentPoints.error();
+        }
+
+        auto copy = std::move(*currentPoints);
+        copy.insert(copy.begin() + static_cast<std::ptrdiff_t>(internalSegmentIndex), targetPoint);
+
+        return setPoints(std::move(copy), boundary_);
+    }
+
+    CatmullRomSpline::Status CatmullRomSpline::replacePoint(
+        const std::size_t pointIndex,
+        const Point3D& point)&
+    {
+        const auto count = pointsCount();
+        if (!count) {
+            return Status::InvalidArg;
+        }
+
+        const auto clampedIndex = std::clamp(pointIndex, std::size_t{ 0 }, *count - 1);
+
+        if (!point.isFinite()) {
+            return Status::InvalidArg;
+        }
+
+        auto currentPoints = points();
+        if (!currentPoints) {
+            return currentPoints.error();
+        }
+
+        auto copy = std::move(*currentPoints);
+        copy[clampedIndex] = point;
+
+        return setPoints(std::move(copy), boundary_);
+    }
+
+    CatmullRomSpline::Status CatmullRomSpline::removePoint(const std::size_t pointIndex)& {
+        const auto count = pointsCount();
+        if (!count) {
+            return Status::InvalidArg;
+        }
+
+        const auto clampedIndex = std::clamp(pointIndex, std::size_t{ 0 }, *count - 1);
+
+        auto currentPoints = points();
+        if (!currentPoints) {
+            return currentPoints.error();
+        }
+
+        auto copy = std::move(*currentPoints);
+        copy.erase(copy.begin() + static_cast<std::ptrdiff_t>(clampedIndex));
+
+        return setPoints(std::move(copy), boundary_);
+    }
+
+    CatmullRomSpline::Status CatmullRomSpline::reverse()& {
+        auto currentPoints = points();
+        if (!currentPoints) {
+            return currentPoints.error();
+        }
+
+        auto copy = std::move(*currentPoints);
+        std::ranges::reverse(copy);
+
+        return setPoints(std::move(copy), boundary_);
+    }
+
+    std::expected<CatmullRomSpline::Boundary, CatmullRomSpline::Status> 
+        CatmullRomSpline::boundary() const& noexcept
+    {
+        if (state_ == State::Invalid) {
+            return std::unexpected{ Status::InvalidSpline };
+        }
+
+        return boundary_;
+    }
+
+    CatmullRomSpline::Status CatmullRomSpline::setBoundary(const Boundary boundary)& {
+        if (state_ == State::Invalid) {
+            return Status::InvalidSpline;
+        }
+
+        if (boundary == boundary_) {
+            return Status::Success;
+        }
+
+        if (boundary != Boundary::Opened && boundary != Boundary::Closed) {
+            return Status::InvalidArg;
+        }
+
+        auto currentPoints = points();
+        if (!currentPoints) {
+            return currentPoints.error();
+        }
+
+        return setPoints(std::move(*currentPoints), boundary);
+    }
+
+    std::expected<std::size_t, CatmullRomSpline::Status> 
+        CatmullRomSpline::pointsCount() const& noexcept
+    {
+        if (state_ == State::Invalid) {
+            return std::unexpected{ Status::InvalidSpline };
+        }
+
+        switch (boundary_) {
+        case Boundary::Opened:
+            return points_.size() - 2;
+        case Boundary::Closed:
+            return points_.size() - 3;
+        default:
+            return std::unexpected{ Status::InvalidSpline };
+        }
+
+        return std::unexpected{ Status::InvalidSpline };
+    }
+
+    std::expected<std::vector<Point3D>, CatmullRomSpline::Status> 
+        CatmullRomSpline::points() const&
+    {
+        if (state_ == State::Invalid) {
+            return std::unexpected{ Status::InvalidSpline };
+        }
+
+        switch (boundary_) {
+        case Boundary::Opened:
+            return std::vector<Point3D>{ points_.begin() + 1, points_.end() - 1 };
+        case Boundary::Closed:
+            return std::vector<Point3D>{ points_.begin() + 1, points_.end() - 2 };
+        }
+
+        return std::unexpected{ Status::InvalidSpline };
+    }
+
+    std::expected<std::span<const Point3D>, CatmullRomSpline::Status>
+        CatmullRomSpline::pointsView() const& noexcept
+    {
+        if (state_ == State::Invalid) {
+            return std::unexpected{ Status::InvalidSpline };
+        }
+
+        switch (boundary_) {
+        case Boundary::Opened:
+            return std::span<const Point3D>{ points_.begin() + 1, points_.end() - 1 };
+        case Boundary::Closed:
+            return std::span<const Point3D>{ points_.begin() + 1, points_.end() - 2 };
+        }
+
+        return std::unexpected{ Status::InvalidSpline };
+    }
+
+    std::expected<std::vector<double>, CatmullRomSpline::Status> 
+        CatmullRomSpline::params() const&
+    {
+        if (state_ == State::Invalid) {
+            return std::unexpected{ Status::InvalidSpline };
+        }
+
+        switch (boundary_) {
+        case Boundary::Opened:
+            return std::vector<double>{ params_.begin() + 1, params_.end() - 1 };
+        case Boundary::Closed:
+            return std::vector<double>{ params_.begin() + 1, params_.end() - 2 };
+        }
+
+        return std::unexpected{ Status::InvalidSpline };
+    }
+
+    std::expected<std::vector<ParamLengthPoint>, CatmullRomSpline::Status>
+        CatmullRomSpline::paramLengthPoints() const& 
+    {
+        if (state_ == State::Invalid) {
+            return std::unexpected{ Status::InvalidSpline };
+        }
+
+        const auto count = pointsCount();
+        if (!count) {
+            return std::unexpected{ Status::InvalidSpline };
+        }
+
+        std::vector<ParamLengthPoint> points;
+        points.reserve(*count);
+
+        for (const auto& [point, param, length] : std::views::zip(
+            points_ | std::views::drop(1) | std::views::take(*count),
+            params_ | std::views::drop(1) | std::views::take(*count),
+            cumulativeLengths_))
+        {
+            points.push_back({ point, param, length });
+        }
+
+        return points;
+    }
+
+    std::expected<std::vector<BoundingBox3D>, CatmullRomSpline::Status> 
+        CatmullRomSpline::boundingBoxes() const& 
+    {
+        if (state_ == State::Invalid) {
+            return std::unexpected{ Status::InvalidSpline };
+        }
+
+        return boundingBoxes_;
+    }
+
+    std::expected<BoundingBox3D, CatmullRomSpline::Status> 
+        CatmullRomSpline::totalBoundingBox() const& noexcept
+    {
+        if (state_ == State::Invalid) {
+            return std::unexpected{ Status::InvalidSpline };
+        }
+
+        return totalBoundingBox_;
+    }
+
+    std::expected<BoundingBox3D, CatmullRomSpline::Status> CatmullRomSpline::segmentBoundingBox(
+        const std::size_t segmentIndex) const&
+    {
+        if (state_ == State::Invalid) {
+            return std::unexpected{ Status::InvalidSpline };
+        }
+
+        const auto clampedIndex = 
+            std::clamp(segmentIndex, std::size_t{ 0 }, boundingBoxes_.size() - 1);
+
+        return boundingBoxes_[clampedIndex];
+    }
+
+    std::expected<std::size_t, CatmullRomSpline::Status> CatmullRomSpline::pointIndexByParameter(
+        const double tParam) const&
+    {
+        const auto segmentIndex = segmentIndexByParameter(tParam);
+        if (!segmentIndex) {
+            return std::unexpected{ segmentIndex.error() };
+        }
+
+        const auto internalSegmentIndex = *segmentIndex + 1;
+        const auto t1 = params_[internalSegmentIndex];
+        const auto t2 = params_[internalSegmentIndex + 1];
+
+        const auto half = t1 * 0.5 + t2 * 0.5;
+        const auto clampedT = std::clamp(tParam, 0.0, 1.0);
+
+        return clampedT < half ? *segmentIndex : *segmentIndex + 1;
+    }
+
+    std::expected<std::size_t, CatmullRomSpline::Status> CatmullRomSpline::pointIndexByLength(
+        const double length) const&
+    {
+        const auto globalT = parameterByLength(length);
+        if (!globalT) {
+            return std::unexpected{ globalT.error() };
+        }
+
+        return pointIndexByParameter(*globalT);
+    }
+
+    std::expected<std::size_t, CatmullRomSpline::Status> CatmullRomSpline::pointIndexByLengthRatio(
+        const double ratio) const&
+    {
+        if (!std::isfinite(ratio)) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
+        const auto clampedRatio = std::clamp(ratio, 0.0, 1.0);
+        return pointIndexByLength(clampedRatio * length_);
+    }
+
+    std::expected<std::size_t, CatmullRomSpline::Status> CatmullRomSpline::pointIndexByClosestPoint(
+        const Point3D& targetPoint) const&
+    {
+        const auto globalT = parameterByClosestPoint(targetPoint);
+        if (!globalT) {
+            return std::unexpected{ globalT.error() };
+        }
+
+        return pointIndexByParameter(*globalT);
+    }
+
+    std::expected<std::vector<ParamPoint>, CatmullRomSpline::Status> CatmullRomSpline::adaptiveSample(
+        const double tolerance,
+        const std::optional<CameraLodSettings>& cameraLod) const&
+    {
+        if (state_ == State::Invalid) {
+            return std::unexpected{ Status::InvalidSpline };
+        }
+
+        if (!std::isfinite(tolerance) || tolerance <= 0.0) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
+        if (cameraLod) {
+            const auto& lod = *cameraLod;
+            if (!lod.cameraPos.isFinite() ||
+                !std::isfinite(lod.referenceDistance) || lod.referenceDistance <= 0.0 ||
+                !std::isfinite(lod.minDistance) || lod.minDistance < 0.0 ||
+                !std::isfinite(lod.maxDistance) || lod.minDistance > lod.maxDistance)
+            {
+                return std::unexpected{ Status::InvalidArg };
+            }
+        }
+
+        const auto clampedTolerance = std::max(tolerance, 1e-6);
+        const auto numSegments = points_.size() - 3;
+
+        std::vector<ParamPoint> points;
+        points.reserve(numSegments * 2 + 1);
+        points.emplace_back(points_[1], 0.0);
+
+        for (std::size_t segmentIndex{ 1 }; segmentIndex <= numSegments; ++segmentIndex) {
+            const auto& pA = points_[segmentIndex];
+            const auto& pB = points_[segmentIndex + 1];
+
+            const auto tA = params_[segmentIndex];
+            const auto tB = params_[segmentIndex + 1];
+
+            const double segmentTolerance = cameraLod.has_value()
+                ? calculateSegmentTolerance(
+                    clampedTolerance,
+                    boundingBoxes_[segmentIndex - 1],
+                    *cameraLod)
+                : clampedTolerance;
+
+            adaptiveSample(segmentIndex, pA, pB, tA, tB, points, segmentTolerance, 0);
+        }
+
+        return points;
+    }
+
+    void CatmullRomSpline::adaptiveSample(
+        const std::size_t segmentIndex, 
+        const Point3D& pA,
+        const Point3D& pB, 
+        const double tA, 
+        const double tB, 
+        std::vector<ParamPoint>& points,
+        const double tolerance,
+        const std::size_t currentDepth) const&
+    {
+        assert(
+            points_.size() >= 4 &&
+            params_.size() == points_.size() &&
+            "Spline points and params must be initialized");
+
+        assert(
+            segmentIndex >= 1 &&
+            segmentIndex + 2 < points_.size() &&
+            "segmentIndex is out of valid segment range");
+
+        assert(
+            pA.isFinite() &&
+            pB.isFinite() &&
+            "Segment endpoints must be finite");
+
+        assert(
+            std::isfinite(tA) &&
+            std::isfinite(tB) &&
+            tA <= tB &&
+            "Segment parameter bounds must be finite and ordered");
+
+        assert(
+            std::isfinite(tolerance) &&
+            tolerance > 0.0 &&
+            "tolerance must be finite and strictly positive");
+
+        static constexpr std::size_t maxRecursionDepth{ 16 };
+
+        if (currentDepth >= maxRecursionDepth) {
+            points.emplace_back(pB, tB);
+            return;
+        }
+
+        const auto tM = tA * 0.5 + tB * 0.5;
+        if (tM <= tA || tM >= tB) {
+            points.emplace_back(pB, tB);
+            return;
+        }
+
+        const auto middle = interpolate(segmentIndex, tM);
+        if (!middle || !middle->isFinite()) {
+            points.emplace_back(pB, tB);
+            return;
+        }
+
+        const auto& pM = *middle;
+        const auto chordM = pA.midpoint(pB);
+        const auto distance = pM.distanceTo(chordM);
+
+        if (currentDepth == 0 || distance > tolerance) {
+            adaptiveSample(segmentIndex, pA, pM, tA, tM, points, tolerance, currentDepth + 1);
+            adaptiveSample(segmentIndex, pM, pB, tM, tB, points, tolerance, currentDepth + 1);
+        }
+        else {
+            points.emplace_back(pB, tB);
+        }
+    }
+
+    double CatmullRomSpline::calculateSegmentTolerance(
+        const double baseTolerance, 
+        const BoundingBox3D& segmentBox,
+        const CameraLodSettings& cameraLod) const&
+    {
+        assert(
+            std::isfinite(baseTolerance) && baseTolerance > 0.0 &&
+            "baseTolerance must be finite and strictly positive");
+
+        assert(
+            segmentBox.isValid() &&
+            "segmentBox must be valid");
+
+        assert(
+            cameraLod.isValid() &&
+            "cameraLod settings must be valid");
+
+        const auto distance = segmentBox.distanceTo(cameraLod.cameraPos);
+        const double clampedDistance = distance
+            ? std::clamp(*distance, cameraLod.minDistance, cameraLod.maxDistance)
+            : cameraLod.maxDistance;
+
+        const double distanceFactor = clampedDistance / cameraLod.referenceDistance;
+
+        return std::clamp(
+            baseTolerance * distanceFactor,
+            1e-6,
+            std::numeric_limits<double>::max());
+    }
+
+    std::expected<Point3D, CatmullRomSpline::Status> CatmullRomSpline::pointByPointIndex(
+        const std::size_t pointIndex) const&
+    {
+        if (state_ == State::Invalid) {
+            return std::unexpected{ Status::InvalidSpline };
+        }
+
+        const auto count = pointsCount();
+        if (!count) {
+            return std::unexpected{ Status::InvalidSpline };
+        }
+
+        const auto clampedIndex = std::clamp(pointIndex, std::size_t{ 0 }, *count - 1);
+
+        return points_[clampedIndex + 1];
+    }
+
+    std::expected<Point3D, CatmullRomSpline::Status> CatmullRomSpline::pointByParameter(
+        const double tParam) const&
+    {
+        const auto clampedT = std::clamp(tParam, 0.0, 1.0);
+
+        const auto segmentIndex = segmentIndexByParameter(clampedT);
+        if (!segmentIndex) {
+            return std::unexpected{ segmentIndex.error() };
+        }
+
+        const auto internalSegmentIndex = *segmentIndex + 1;
+
+        const auto point = interpolate(internalSegmentIndex, clampedT);
+        if (!point) {
+            return std::unexpected{ point.error() };
+        }
+
+        return point;
+    }
+
+    std::expected<Point3D, CatmullRomSpline::Status> CatmullRomSpline::interpolate(
+        const std::size_t segmentIndex,
+        const double globalT) const&
+    {
+        assert(
+            points_.size() >= 4 &&
+            params_.size() == points_.size() &&
+            "Spline points and params must be initialized");
+
+        assert(
+            segmentIndex >= 1 &&
+            segmentIndex + 2 < points_.size() &&
+            "segmentIndex is out of valid segment range");
+
+        assert(std::isfinite(globalT) && "globalT must be finite");
+
+        const auto& p0 = points_[segmentIndex - 1];
+        const auto& p1 = points_[segmentIndex];
+        const auto& p2 = points_[segmentIndex + 1];
+        const auto& p3 = points_[segmentIndex + 2];
+
+        const auto t0 = params_[segmentIndex - 1];
+        const auto t1 = params_[segmentIndex];
+        const auto t2 = params_[segmentIndex + 1];
+        const auto t3 = params_[segmentIndex + 2];
+
+        const auto a1Div = t1 - t0;
+        const auto a2Div = t2 - t1;
+        const auto a3Div = t3 - t2;
+        const auto b1Div = t2 - t0;
+        const auto b2Div = t3 - t1;
+
+        assert(
+            std::isfinite(a1Div) && a1Div > 0.0 &&
+            std::isfinite(a2Div) && a2Div > 0.0 &&
+            std::isfinite(a3Div) && a3Div > 0.0 &&
+            std::isfinite(b1Div) && b1Div > 0.0 &&
+            std::isfinite(b2Div) && b2Div > 0.0 &&
+            "Segment knot intervals must be finite and strictly positive");
+
+        const auto lerp = [globalT](
+            const Point3D& a,
+            const Point3D& b,
+            const double ta,
+            const double span) noexcept -> Point3D
+        {
+            return a + (b - a) * ((globalT - ta) / span);
+        };
+
+        const auto a1 = lerp(p0, p1, t0, a1Div);
+        const auto a2 = lerp(p1, p2, t1, a2Div);
+        const auto a3 = lerp(p2, p3, t2, a3Div);
+
+        const auto b1 = lerp(a1, a2, t0, b1Div);
+        const auto b2 = lerp(a2, a3, t1, b2Div);
+
+        const auto c = lerp(b1, b2, t1, a2Div);
+
+        if (!c.isFinite()) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        return c;
+    }
+
+    std::expected<Point3D, CatmullRomSpline::Status> CatmullRomSpline::pointByLength(
+        const double length) const&
+    {
+        if (state_ == State::Invalid) {
+            return std::unexpected{ Status::InvalidSpline };
+        }
+
+        if (!std::isfinite(length)) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
+        if (length <= 0.0) {
+            return points_[1];
+        }
+
+        if (length >= length_) {
+            return points_[points_.size() - 2];
+        }
+
+        const auto globalT = parameterByLength(length);
+        if (!globalT) {
+            return std::unexpected{ globalT.error() };
+        }
+
+        return pointByParameter(*globalT);
+    }
+
+    std::expected<Point3D, CatmullRomSpline::Status> CatmullRomSpline::pointByLengthRatio(
+        const double ratio) const& 
+    {
+        if (!std::isfinite(ratio)) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
+        const auto clampedRatio = std::clamp(ratio, 0.0, 1.0);
+        return pointByLength(clampedRatio * length_);
+    }
+
+    std::expected<ParamPoint, CatmullRomSpline::Status> CatmullRomSpline::closestPoint(
+        const Point3D& targetPoint) const&
+    {
+        const auto globalT = parameterByClosestPoint(targetPoint);
+        if (!globalT) {
+            return std::unexpected{ globalT.error() };
+        }
+
+        const auto point = pointByParameter(*globalT);
+        if (!point) {
+            return std::unexpected{ point.error() };
+        }
+
+        return ParamPoint{ *point, *globalT };
+    }
+
+    std::expected<std::size_t, CatmullRomSpline::Status>
+        CatmullRomSpline::segmentsCount() const& noexcept
+    {
+        if (state_ == State::Invalid) {
+            return std::unexpected{ Status::InvalidSpline };
+        }
+
+        return points_.size() - 3;
+    }
+
+    std::expected<std::size_t, CatmullRomSpline::Status> CatmullRomSpline::segmentIndexByParameter(
+        const double tParam) const&
+    {
+        if (state_ == State::Invalid) {
+            return std::unexpected{ Status::InvalidSpline };
+        }
+
+        if (!std::isfinite(tParam)) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
+        const auto lastSegmentIndex = points_.size() - 4;
+        const auto clampedT = std::clamp(tParam, 0.0, 1.0);
+
+        if (clampedT <= 0.0) {
+            return std::size_t{ 0 };
+        }
+
+        if (clampedT >= 1.0) {
+            return lastSegmentIndex;
+        }
+
+        const auto activeBegin = params_.begin() + 1;
+        const auto activeEnd = params_.end() - 1;
+        const auto iter = std::ranges::upper_bound(activeBegin, activeEnd, clampedT);
+
+        const auto index = static_cast<std::size_t>(std::distance(activeBegin, iter) - 1);
+        return std::min(index, lastSegmentIndex);
+    }
+
+    std::expected<std::size_t, CatmullRomSpline::Status> CatmullRomSpline::segmentIndexByLength(
+        const double length) const&
+    {
+        if (state_ == State::Invalid) {
+            return std::unexpected{ Status::InvalidSpline };
+        }
+
+        if (!std::isfinite(length)) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
+        const auto lastSegmentIndex = points_.size() - 4;
+        const auto clampedLength = std::clamp(length, 0.0, length_);
+
+        if (clampedLength <= 0.0) {
+            return std::size_t{ 0 };
+        }
+
+        if (clampedLength >= length_) {
+            return lastSegmentIndex;
+        }
+
+        const auto iter = std::ranges::upper_bound(cumulativeLengths_, clampedLength);
+
+        const auto index = static_cast<std::size_t>(
+            std::distance(cumulativeLengths_.begin(), iter) - 1);
+
+        return std::min(index, lastSegmentIndex);
+    }
+
+    std::expected<std::size_t, CatmullRomSpline::Status> CatmullRomSpline::segmentIndexByLengthRatio(
+        const double ratio) const&
+    {
+        if (!std::isfinite(ratio)) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
+        const auto clampedRatio = std::clamp(ratio, 0.0, 1.0);
+        return segmentIndexByLength(clampedRatio * length_);
+    }
+
+    std::expected<std::size_t, CatmullRomSpline::Status> CatmullRomSpline::segmentIndexByClosestPoint(
+        const Point3D& targetPoint) const&
+    {
+        const auto globalT = parameterByClosestPoint(targetPoint);
+        if (!globalT) {
+            return std::unexpected{ globalT.error() };
+        }
+
+        return segmentIndexByParameter(*globalT);
+    }
+
+    std::expected<double, CatmullRomSpline::Status> CatmullRomSpline::parameterByPointIndex(
+        const std::size_t pointIndex) const&
+    {
+        if (state_ == State::Invalid) {
+            return std::unexpected{ Status::InvalidSpline };
+        }
+
+        const auto count = pointsCount();
+        if (!count) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
+        const auto clampedIndex = std::clamp(pointIndex, std::size_t{ 0 }, *count - 1);
+
+        return params_[clampedIndex + 1];
+    }
+
+    std::expected<double, CatmullRomSpline::Status> CatmullRomSpline::parameterByLength(
+        const double length) const&
+    {
+        if (state_ == State::Invalid) {
+            return std::unexpected{ Status::InvalidSpline };
+        }
+
+        if (!std::isfinite(length)) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
+        const auto clampedLength = std::clamp(length, 0.0, length_);
+
+        if (clampedLength <= 0.0) {
+            return 0.0;
+        }
+
+        if (clampedLength >= length_) {
+            return 1.0;
+        }
+
+        const auto iter = std::ranges::upper_bound(cumulativeLengths_, clampedLength);
+        assert(iter != cumulativeLengths_.begin() && iter != cumulativeLengths_.end());
+
+        const auto lengthsIndex = static_cast<std::size_t>(
+            std::distance(cumulativeLengths_.begin(), iter) - 1);
+
+        const auto segmentIndex = lengthsIndex + 1;
+        const auto targetSegmentLength = clampedLength - cumulativeLengths_[lengthsIndex];
+
+        const auto totalSegmentLength =
+            cumulativeLengths_[lengthsIndex + 1] - cumulativeLengths_[lengthsIndex];
+
+        if (!std::isfinite(targetSegmentLength) ||
+            !std::isfinite(totalSegmentLength) ||
+            targetSegmentLength < 0.0 ||
+            totalSegmentLength <= 0.0 ||
+            targetSegmentLength > totalSegmentLength)
+        {
+            return std::unexpected{ Status::InvalidLength };
+        }
+
+        const auto t1 = params_[segmentIndex];
+        const auto t2 = params_[segmentIndex + 1];
+
+        double left{};
+        double right{ 1.0 };
+
+        auto localT = std::clamp(targetSegmentLength / totalSegmentLength, left, right);
+
+        static constexpr std::size_t maxIterations{ 32 };
+        static constexpr auto absoluteTolerance = 1e-9;
+        static constexpr auto relativeTolerance = 1e-9;
+
+        const auto tolerance = absoluteTolerance + relativeTolerance * targetSegmentLength;
+        bool converged{};
+
+        for (std::size_t i{}; i < maxIterations; ++i) {
+            const auto currentLength = integrateSegmentLength(segmentIndex, localT);
+            if (!currentLength || 
+                !std::isfinite(*currentLength) || 
+                *currentLength < 0.0) 
+            {
+                return std::unexpected{ Status::InvalidCalculation };
+            }
+
+            const auto error = *currentLength - targetSegmentLength;
+            if (std::abs(error) <= tolerance) {
+                converged = true;
+                break;
+            }
+
+            if (error < 0.0) {
+                left = localT;
+            }
+            else {
+                right = localT;
+            }
+
+            const auto globalT = t1 + localT * (t2 - t1);
+            if (!std::isfinite(globalT)) {
+                return std::unexpected{ Status::InvalidCalculation };
+            }
+
+            auto nextT = std::numeric_limits<double>::quiet_NaN();
+            const auto velocity = interpolateDerivative(segmentIndex, globalT);
+            if (velocity) {
+                const auto speed = velocity->magnitude();
+                if (std::isfinite(speed) && speed > 0.0) {
+                    nextT = localT - error / speed;
+                }
+            }
+
+            if (!std::isfinite(nextT) ||
+                nextT <= left || 
+                nextT >= right) 
+            {
+                nextT = left * 0.5 + right * 0.5;
+            }
+
+            if (nextT == localT) {
+                converged = true;
+                break;
+            }
+
+            localT = nextT;
+        }
+
+        if (!converged) {
+            const auto finalLength = integrateSegmentLength(segmentIndex, localT);
+            if (!finalLength || 
+                !std::isfinite(*finalLength) ||
+                *finalLength < 0.0) 
+            {
+                return std::unexpected{ Status::InvalidCalculation };
+            }
+
+            if (std::abs(*finalLength - targetSegmentLength) > tolerance) {
+                return std::unexpected{ Status::InvalidCalculation };
+            }
+        }
+
+        const auto globalT = t1 + localT * (t2 - t1);
+        if (!std::isfinite(globalT)) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        return std::clamp(globalT, 0.0, 1.0);
+    }
+
+    std::expected<double, CatmullRomSpline::Status> CatmullRomSpline::parameterByLengthRatio(
+        const double ratio) const& 
+    {
+        if (!std::isfinite(ratio)) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
+        const auto clampedRatio = std::clamp(ratio, 0.0, 1.0);
+        return parameterByLength(clampedRatio * length_);
+    }
+
+    std::expected<double, CatmullRomSpline::Status> CatmullRomSpline::parameterByClosestPoint(
+        const Point3D& targetPoint) const&
+    {
+        if (state_ == State::Invalid) {
+            return std::unexpected{ Status::InvalidSpline };
+        }
+
+        if (!targetPoint.isFinite()) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
+        const std::array<double, 4> sampleLocalTs{ 0.0, 0.25, 0.5, 0.75 };
+        static constexpr std::size_t refinementIterations{ 16 };
+        
+        const auto numSegments = points_.size() - 3;
+
+        double bestLocalT{};
+        double bestGlobalT{};
+        std::size_t bestSegment{ 1 };
+        auto minDistance = std::numeric_limits<double>::max();
+        bool hasValidCandidate{};
+
+        for (std::size_t segmentIndex{ 1 }; segmentIndex <= numSegments; ++segmentIndex) {
+            if (hasValidCandidate) {
+                const auto boxDist = boundingBoxes_[segmentIndex - 1].distanceTo(targetPoint);
+                if (boxDist && *boxDist >= minDistance) {
+                    continue;
+                }
+            }
+            
+            const auto t1 = params_[segmentIndex];
+            const auto t2 = params_[segmentIndex + 1];
+            const auto span = t2 - t1;
+
+
+            for (const auto localT : sampleLocalTs) {
+                const auto globalT = t1 + localT * span;
+
+                const auto point = interpolate(segmentIndex, globalT);
+                if (!point || !point->isFinite()) {
+                    continue;
+                }
+
+                const auto distance = point->distanceTo(targetPoint);
+                if (std::isfinite(distance) &&
+                    (!hasValidCandidate || distance < minDistance))
+                {
+                    hasValidCandidate = true;
+                    minDistance = distance;
+                    bestSegment = segmentIndex;
+                    bestLocalT = localT;
+                    bestGlobalT = globalT;
+                }
+            }
+        }
+
+        const auto endGlobalT = params_[numSegments + 1];
+        const auto lastPoint = interpolate(numSegments, endGlobalT);
+
+        if (lastPoint && lastPoint->isFinite()) {
+            const auto distance = lastPoint->distanceTo(targetPoint);
+            if (std::isfinite(distance) &&
+                (!hasValidCandidate || distance < minDistance))
+            {
+                hasValidCandidate = true;
+                minDistance = distance;
+                bestSegment = numSegments;
+                bestLocalT = 1.0;
+                bestGlobalT = endGlobalT;
+            }
+        }
+
+        if (!hasValidCandidate) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        const auto applyRefinement = [&](const std::size_t segmentIndex) {
+            const auto refined = goldenRatioRefinement(
+                segmentIndex, 
+                targetPoint, 
+                refinementIterations);
+
+            if (refined) {
+                const auto [refinedGlobalT, refinedDistance] = *refined;
+                if (refinedDistance < minDistance) {
+                    minDistance = refinedDistance;
+                    bestGlobalT = refinedGlobalT;
+                }
+            }
+        };
+
+        if (bestSegment != 1 && bestLocalT == 0.0) {
+            applyRefinement(bestSegment - 1);
+            applyRefinement(bestSegment);
+        }
+        else {
+            applyRefinement(bestSegment);
+        }
+
+        if (!std::isfinite(bestGlobalT)) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        return std::clamp(bestGlobalT, 0.0, 1.0);
+    }
+
+    std::expected<std::pair<double, double>, CatmullRomSpline::Status> CatmullRomSpline::goldenRatioRefinement(
+        const std::size_t segmentIndex, 
+        const Point3D& targetPoint, 
+        const std::size_t iterations) const&
+    {
+        assert(
+            points_.size() >= 4 &&
+            params_.size() == points_.size() &&
+            "Spline points and params must be initialized");
+
+        assert(
+            segmentIndex >= 1 &&
+            segmentIndex + 2 < points_.size() &&
+            "segmentIndex is out of valid segment range");
+
+        assert(targetPoint.isFinite() && "targetPoint must be finite");
+        assert(iterations > 0 && "iterations must be greater than zero");
+
+        static constexpr auto goldenRatioConjugate{ 0.61803398874989484820 };
+
+        auto left = params_[segmentIndex];
+        auto right = params_[segmentIndex + 1];
+
+        assert(
+            std::isfinite(left) &&
+            std::isfinite(right) &&
+            left < right &&
+            "Segment knot bounds must be finite and strictly increasing");
+
+        const auto evaluate = [&](const double globalT) noexcept -> std::expected<double, Status> {
+            const auto point = interpolate(segmentIndex, globalT);
+            if (!point || !point->isFinite()) {
+                return std::unexpected{ Status::InvalidCalculation };
+            }
+
+            const auto distance = point->distanceTo(targetPoint);
+            if (!std::isfinite(distance)) {
+                return std::unexpected{ Status::InvalidCalculation };
+            }
+
+            return distance;
+        };
+
+        auto x1 = right - goldenRatioConjugate * (right - left);
+        auto x2 = left + goldenRatioConjugate * (right - left);
+
+        auto f1 = evaluate(x1);
+        auto f2 = evaluate(x2);
+
+        if (!f1 || !f2) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        for (std::size_t i{}; i < iterations; ++i) {
+            if (x1 >= x2) {
+                break;
+            }
+
+            if (*f1 < *f2) {
+                right = x2;
+                x2 = x1;
+                f2 = f1;
+
+                x1 = right - goldenRatioConjugate * (right - left);
+                f1 = evaluate(x1);
+            }
+            else {
+                left = x1;
+                x1 = x2;
+                f1 = f2;
+
+                x2 = left + goldenRatioConjugate * (right - left);
+                f2 = evaluate(x2);
+            }
+
+            if (!f1 || !f2) {
+                return std::unexpected{ Status::InvalidCalculation };
+            }
+        }
+
+        const auto refinedGlobalT = 0.5 * left + 0.5 * right;
+        const auto refinedDistance = evaluate(refinedGlobalT);
+        if (!refinedDistance) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        return std::make_pair(refinedGlobalT, *refinedDistance);
+    }
+
+    std::expected<double, CatmullRomSpline::Status> 
+        CatmullRomSpline::length() const& noexcept 
+    {
+        if (state_ == State::Invalid) {
+            return std::unexpected{ Status::InvalidSpline };
+        }
+
+        return length_;
+    }
+
+    std::expected<double, CatmullRomSpline::Status> CatmullRomSpline::lengthByPointIndex(
+        const std::size_t pointIndex) const&
+    {
+        const auto count = pointsCount();
+        if (!count) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
+        const auto clampedIndex = std::clamp(pointIndex, std::size_t{ 0 }, *count - 1);
+
+        return cumulativeLengths_[clampedIndex];
+    }
+
+    std::expected<double, CatmullRomSpline::Status> CatmullRomSpline::lengthByParameter(
+        const double tParam) const&
+    {
+        if (state_ == State::Invalid) {
+            return std::unexpected{ Status::InvalidSpline };
+        }
+
+        if (!std::isfinite(tParam)) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
+        const auto clampedT = std::clamp(tParam, 0.0, 1.0);
+
+        if (clampedT == 0.0) {
+            return 0.0;
+        }
+
+        if (clampedT == 1.0) {
+            return length_;
+        }
+
+        const auto segmentIndex = segmentIndexByParameter(clampedT);
+        if (!segmentIndex) {
+            return std::unexpected{ segmentIndex.error() };
+        }
+
+        const auto internalSegmentIndex = *segmentIndex + 1;
+
+        const auto lengthsIndex = *segmentIndex;
+        assert(
+            lengthsIndex < cumulativeLengths_.size() &&
+            "lengthsIndex is out of cumulativeLengths_ bounds");
+
+        const auto t1 = params_[internalSegmentIndex];
+        const auto t2 = params_[internalSegmentIndex + 1];
+        
+        const auto span = t2 - t1;
+        assert(
+            std::isfinite(span) &&
+            span > 0.0 &&
+            "Segment knot span must be finite and strictly positive");
+
+        const auto localT = std::clamp((clampedT - t1) / span, 0.0, 1.0);
+        const auto partialLength = integrateSegmentLength(internalSegmentIndex, localT);
+        
+        if (!partialLength ||
+            !std::isfinite(*partialLength) ||
+            *partialLength < 0.0)
+        {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        const auto totalAccumulatedLength = cumulativeLengths_[lengthsIndex] + *partialLength;
+        if (!std::isfinite(totalAccumulatedLength)) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        return std::clamp(totalAccumulatedLength, 0.0, length_);
+    }
+
+    std::expected<double, CatmullRomSpline::Status> CatmullRomSpline::lengthByLengthRatio(
+        const double ratio) const& 
+    {
+        if (state_ == State::Invalid) {
+            return std::unexpected{ Status::InvalidSpline };
+        }
+
+        if (!std::isfinite(ratio)) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
+        const auto clampedRatio = std::clamp(ratio, 0.0, 1.0);
+        const auto length = clampedRatio * length_;
+
+        if (!std::isfinite(length)) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        return length;
+    }
+
+    std::expected<double, CatmullRomSpline::Status> CatmullRomSpline::lengthRatioByLength(
+        const double length) const& 
+    {
+        if (state_ == State::Invalid) {
+            return std::unexpected{ Status::InvalidSpline };
+        }
+
+        if (!std::isfinite(length)) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
+        if (length_ <= 0.0) {
+            return std::unexpected{ Status::InvalidSpline };
+        }
+
+        const auto clampedLength = std::clamp(length, 0.0, length_);
+        const auto ratio = clampedLength / length_;
+
+        if (!std::isfinite(ratio)) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        return std::clamp(ratio, 0.0, 1.0);
+    }
+
+    std::expected<double, CatmullRomSpline::Status> CatmullRomSpline::lengthByClosestPoint(
+        const Point3D& targetPoint) const&
+    {
+        const auto globalT = parameterByClosestPoint(targetPoint);
+        if (!globalT) {
+            return std::unexpected{ globalT.error() };
+        }
+
+        return lengthByParameter(*globalT);
+    }
+
+    std::expected<Vector3D, CatmullRomSpline::Status> CatmullRomSpline::tangentByPointIndex(
+        const std::size_t pointIndex, 
+        const bool normalized) const&
+    {
+        const auto globalT = parameterByPointIndex(pointIndex);
+        if (!globalT) {
+            return std::unexpected{ globalT.error() };
+        }
+
+        return tangentByParameter(*globalT, normalized);
+    }
+
+    std::expected<Vector3D, CatmullRomSpline::Status> CatmullRomSpline::tangentByParameter(
+        const double tParam, 
+        const bool normalized) const&
+    {
+        if (state_ == State::Invalid) {
+            return std::unexpected{ Status::InvalidSpline };
+        }
+
+        if (!std::isfinite(tParam)) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
+        const auto clampedT = std::clamp(tParam, 0.0, 1.0);
+
+        const auto segmentIndex = segmentIndexByParameter(clampedT);
+        if (!segmentIndex) {
+            return std::unexpected{ segmentIndex.error() };
+        }
+
+        const auto internalSegmentIndex = *segmentIndex + 1;
+
+        const auto velocity = interpolateDerivative(internalSegmentIndex, clampedT);
+        if (!velocity) {
+            return std::unexpected{ velocity.error() };
+        }
+
+        if (!velocity->isFinite()) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        if (normalized) {
+            const auto result = velocity->normalized();
+            if (!result) {
+                return std::unexpected{ Status::InvalidCalculation };
+            }
+
+            return *result;
+        }
+
+        return *velocity;
+    }
+
+    std::expected<Vector3D, CatmullRomSpline::Status> CatmullRomSpline::tangentByLength(
+        const double length, 
+        const bool normalized) const&
+    {
+        const auto globalT = parameterByLength(length);
+        if (!globalT) {
+            return std::unexpected{ globalT.error() };
+        }
+
+        return tangentByParameter(*globalT, normalized);
+    }
+
+    std::expected<Vector3D, CatmullRomSpline::Status> CatmullRomSpline::tangentByLengthRatio(
+        const double ratio, 
+        const bool normalized) const&
+    {
+        if (!std::isfinite(ratio)) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
+        const auto clampedRatio = std::clamp(ratio, 0.0, 1.0);
+        return tangentByLength(clampedRatio * length_, normalized);
+    }
+
+    std::expected<Vector3D, CatmullRomSpline::Status> CatmullRomSpline::tangentByClosestPoint(
+        const Point3D& targetPoint, 
+        const bool normalized) const&
+    {
+        const auto globalT = parameterByClosestPoint(targetPoint);
+        if (!globalT) {
+            return std::unexpected{ globalT.error() };
+        }
+
+        return tangentByParameter(*globalT, normalized);
+    }
+
+    std::expected<Vector3D, CatmullRomSpline::Status> CatmullRomSpline::normalByPointIndex(
+        const std::size_t pointIndex, 
+        const bool normalized) const&
+    {
+        const auto globalT = parameterByPointIndex(pointIndex);
+        if (!globalT) {
+            return std::unexpected{ globalT.error() };
+        }
+
+        return normalByParameter(*globalT, normalized);
+    }
+
+    std::expected<Vector3D, CatmullRomSpline::Status> CatmullRomSpline::normalByParameter(
+        const double tParam, 
+        const bool normalized) const&
+    {
+        if (state_ == State::Invalid) {
+            return std::unexpected{ Status::InvalidSpline };
+        }
+
+        if (!std::isfinite(tParam)) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
+        const auto clampedT = std::clamp(tParam, 0.0, 1.0);
+
+        const auto segmentIndex = segmentIndexByParameter(clampedT);
+        if (!segmentIndex) {
+            return std::unexpected{ segmentIndex.error() };
+        }
+
+        const auto internalSegmentIndex = *segmentIndex + 1;
+
+        const auto velocity = interpolateDerivative(internalSegmentIndex, clampedT);
+        if (!velocity) {
+            return std::unexpected{ velocity.error() };
+        }
+
+        const auto tangent = velocity->normalized();
+        if (!tangent) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        const auto acceleration = interpolateSecondDerivative(internalSegmentIndex, clampedT);
+        if (!acceleration) {
+            return std::unexpected{ acceleration.error() };
+        }
+
+        if (!acceleration->isFinite()) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        const auto dot = acceleration->dot(*tangent);
+        const auto perpendicularPart = *acceleration - (*tangent * dot);
+
+        if (!perpendicularPart.isFinite()) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        if (normalized) {
+            const auto result = perpendicularPart.normalized();
+            if (!result) {
+                return std::unexpected{ Status::InvalidCalculation };
+            }
+
+            return *result;
+        }
+
+        return perpendicularPart;
+    }
+
+    std::expected<Vector3D, CatmullRomSpline::Status> CatmullRomSpline::normalByLength(
+        const double length, 
+        const bool normalized) const&
+    {
+        const auto globalT = parameterByLength(length);
+        if (!globalT) {
+            return std::unexpected{ globalT.error() };
+        }
+
+        return normalByParameter(*globalT, normalized);
+    }
+
+    std::expected<Vector3D, CatmullRomSpline::Status> CatmullRomSpline::normalByLengthRatio(
+        const double ratio, 
+        const bool normalized) const&
+    {
+        if (!std::isfinite(ratio)) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
+        const auto clampedRatio = std::clamp(ratio, 0.0, 1.0);
+        return normalByLength(clampedRatio * length_, normalized);
+    }
+
+    std::expected<Vector3D, CatmullRomSpline::Status> CatmullRomSpline::normalByClosestPoint(
+        const Point3D& targetPoint, 
+        const bool normalized) const&
+    {
+        const auto globalT = parameterByClosestPoint(targetPoint);
+        if (!globalT) {
+            return std::unexpected{ globalT.error() };
+        }
+
+        return normalByParameter(*globalT, normalized);
+    }
+
+    std::expected<double, CatmullRomSpline::Status> CatmullRomSpline::curvatureByPointIndex(
+        const std::size_t pointIndex) const&
+    {
+        const auto globalT = parameterByPointIndex(pointIndex);
+        if (!globalT) {
+            return std::unexpected{ globalT.error() };
+        }
+
+        return curvatureByParameter(*globalT);
+    }
+
+    std::expected<double, CatmullRomSpline::Status> CatmullRomSpline::curvatureByParameter(
+        const double tParam) const&
+    {
+        if (state_ == State::Invalid) {
+            return std::unexpected{ Status::InvalidSpline };
+        }
+
+        if (!std::isfinite(tParam)) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
+        const auto clampedT = std::clamp(tParam, 0.0, 1.0);
+
+        const auto segmentIndex = segmentIndexByParameter(clampedT);
+        if (!segmentIndex) {
+            return std::unexpected{ segmentIndex.error() };
+        }
+
+        const auto internalSegmentIndex = *segmentIndex + 1;
+
+        const auto velocity = interpolateDerivative(internalSegmentIndex, clampedT);
+        if (!velocity) {
+            return std::unexpected{ velocity.error() };
+        }
+
+        if (!velocity->isFinite()) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        const auto acceleration = interpolateSecondDerivative(internalSegmentIndex, clampedT);
+        if (!acceleration) {
+            return std::unexpected{ acceleration.error() };
+        }
+
+        if (!acceleration->isFinite()) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        const double dt2 = params_[internalSegmentIndex + 1] - params_[internalSegmentIndex];
+        const auto globalVelocity = *velocity / dt2;
+        if (!globalVelocity) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        const double speed = globalVelocity->magnitude();
+        if (!std::isfinite(speed) || speed == 0.0) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        const auto cross = globalVelocity->cross(*acceleration);
+        if (!cross.isFinite()) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        const double crossMagnitude = cross.magnitude();
+        if (!std::isfinite(crossMagnitude)) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        const double curvature = ((crossMagnitude / speed) / speed) / speed;
+
+        if (!std::isfinite(curvature) || curvature < 0.0) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        return curvature;
+    }
+
+    std::expected<double, CatmullRomSpline::Status> CatmullRomSpline::curvatureByLength(
+        const double length) const&
+    {
+        const auto globalT = parameterByLength(length);
+        if (!globalT) {
+            return std::unexpected{ globalT.error() };
+        }
+
+        return curvatureByParameter(*globalT);
+    }
+
+    std::expected<double, CatmullRomSpline::Status> CatmullRomSpline::curvatureByLengthRatio(
+        const double ratio) const&
+    {
+        if (!std::isfinite(ratio)) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
+        const auto clampedRatio = std::clamp(ratio, 0.0, 1.0);
+        return curvatureByLength(clampedRatio * length_);
+    }
+
+    std::expected<double, CatmullRomSpline::Status> CatmullRomSpline::curvatureByClosestPoint(
+        const Point3D& targetPoint) const&
+    {
+        const auto globalT = parameterByClosestPoint(targetPoint);
+        if (!globalT) {
+            return std::unexpected{ globalT.error() };
+        }
+
+        return curvatureByParameter(*globalT);
+    }
+
+    std::expected<TangentBasis, CatmullRomSpline::Status> CatmullRomSpline::basisByPointIndex(
+        const std::size_t pointIndex,
+        const CoordinateSystem system) const&
+    {
+        const auto globalT = parameterByPointIndex(pointIndex);
+        if (!globalT) {
+            return std::unexpected{ globalT.error() };
+        }
+
+        return basisByParameter(*globalT, system);
+    }
+
+    std::expected<TangentBasis, CatmullRomSpline::Status> CatmullRomSpline::basisByParameter(
+        const double tParam, 
+        const CoordinateSystem system) const&
+    {
+        const auto tangent = tangentByParameter(tParam, true);
+        if (!tangent) {
+            return std::unexpected{ tangent.error() };
+        }
+
+        TangentBasis basis;
+        basis.tangent = *tangent;
+
+        Vector3D up{ 0.0, 1.0, 0.0 };
+        if (std::abs(basis.tangent.dot(up)) > 0.999) {
+            up = { 0.0, 0.0, 1.0 };
+        }
+
+        switch (system) {
+        case CoordinateSystem::LeftHanded:
+            basis.binormal = up.cross(basis.tangent);
+            break;
+        case CoordinateSystem::RightHanded:
+            basis.binormal = basis.tangent.cross(up);
+            break;
+        default:
+            return std::unexpected{ Status::InvalidArg };
+        }
+
+        if (!basis.binormal.normalize()) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        switch (system) {
+        case CoordinateSystem::LeftHanded:
+            basis.normal = basis.tangent.cross(basis.binormal);
+            break;
+        case CoordinateSystem::RightHanded:
+            basis.normal = basis.binormal.cross(basis.tangent);
+            break;
+        default:
+            return std::unexpected{ Status::InvalidArg };
+        }
+
+        if (!basis.normal.normalize()) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        if (!basis.tangent.isFinite() ||
+            !basis.binormal.isFinite() ||
+            !basis.normal.isFinite())
+        {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        return basis;
+    }
+
+    std::expected<TangentBasis, CatmullRomSpline::Status> CatmullRomSpline::basisByLength(
+        const double length, 
+        const CoordinateSystem system) const&
+    {
+        const auto globalT = parameterByLength(length);
+        if (!globalT) {
+            return std::unexpected{ globalT.error() };
+        }
+
+        return basisByParameter(*globalT, system);
+    }
+
+    std::expected<TangentBasis, CatmullRomSpline::Status> CatmullRomSpline::basisByLengthRatio(
+        const double ratio, 
+        const CoordinateSystem system) const&
+    {
+        if (!std::isfinite(ratio)) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
+        const auto clampedRatio = std::clamp(ratio, 0.0, 1.0);
+        return basisByLength(clampedRatio * length_, system);
+    }
+
+    std::expected<TangentBasis, CatmullRomSpline::Status> CatmullRomSpline::basisByClosestPoint(
+        const Point3D& targetPoint, 
+        const CoordinateSystem system) const&
+    {
+        const auto globalT = parameterByClosestPoint(targetPoint);
+        if (!globalT) {
+            return std::unexpected{ globalT.error() };
+        }
+
+        return basisByParameter(*globalT, system);
+    }
+
+    std::expected<std::vector<TangentBasisEx>, CatmullRomSpline::Status> 
+        CatmullRomSpline::adaptiveBasisesByParallelTransport(
+        const double tolerance, 
+        const std::optional<CameraLodSettings>& cameraLod,
+        const CoordinateSystem system) const&
+    {
+        const auto samples = adaptiveSample(tolerance, cameraLod);
+        if (!samples) {
+            return std::unexpected{ samples.error() };
+        }
+
+        const auto& sampleList = samples.value();
+        if (sampleList.empty()) {
+            return std::unexpected{ Status::InvalidSpline };
+        }
+
+        const auto computeBinormal = [system](const Vector3D& tangent, const Vector3D& normal)
+            -> std::expected<Vector3D, Status>
+            {
+                Vector3D result;
+                switch (system) {
+                case CoordinateSystem::LeftHanded:
+                    result = normal.cross(tangent);
+                    break;
+                case CoordinateSystem::RightHanded:
+                    result = tangent.cross(normal);
+                    break;
+                default:
+                    return std::unexpected{ Status::InvalidArg };
+                }
+
+                if (!result.normalize()) {
+                    return std::unexpected{ Status::InvalidCalculation };
+                }
+
+                return result;
+            };
+
+        const auto numSamples = sampleList.size();
+
+        std::vector<TangentBasisEx> basises;
+        basises.reserve(numSamples);
+
+        std::vector<double> arcLengths;
+        if (boundary_ == Boundary::Closed) {
+            arcLengths.reserve(numSamples);
+            arcLengths.push_back(0.0);
+        }
+
+        const auto firstTangent = tangentByParameter(sampleList.front().tParam);
+        if (!firstTangent) {
+            return std::unexpected{ firstTangent.error() };
+        }
+
+        auto prevTangent = firstTangent->normalized();
+        if (!prevTangent) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        Vector3D up{ 0.0, 1.0, 0.0 };
+        if (std::abs(prevTangent->dot(up)) > 0.999) {
+            up = { 0.0, 0.0, 1.0 };
+        }
+
+        const auto initialNormal = (up - *prevTangent * up.dot(*prevTangent)).normalized();
+        if (!initialNormal) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+        auto normal = *initialNormal;
+
+        const auto initialBinormal = computeBinormal(*prevTangent, normal);
+        if (!initialBinormal) {
+            return std::unexpected{ initialBinormal.error() };
+        }
+        auto binormal = *initialBinormal;
+
+        basises.push_back({
+            *prevTangent,
+            binormal,
+            normal,
+            sampleList.front().point
+            });
+
+        for (std::size_t i{ 1 }; i < numSamples; ++i) {
+            const auto tangent = tangentByParameter(sampleList[i].tParam);
+            if (!tangent) {
+                return std::unexpected{ tangent.error() };
+            }
+
+            const auto currTangent = tangent->normalized();
+            if (!currTangent) {
+                return std::unexpected{ Status::InvalidCalculation };
+            }
+
+            if (boundary_ == Boundary::Closed) {
+                const auto segmentLength = sampleList[i].point.distanceTo(sampleList[i - 1].point);
+                arcLengths.push_back(arcLengths.back() + segmentLength);
+            }
+
+            const auto rotAxis = prevTangent->cross(*currTangent);
+            const auto sinAngle = rotAxis.magnitude();
+            const auto cosAngle = std::clamp(prevTangent->dot(*currTangent), -1.0, 1.0);
+
+            if (sinAngle > 1e-6) {
+                const auto axis = rotAxis / sinAngle;
+                if (!axis) {
+                    return std::unexpected{ Status::InvalidCalculation };
+                }
+
+                normal = normal * cosAngle
+                    + axis->cross(normal) * sinAngle
+                    + *axis * (axis->dot(normal) * (1.0 - cosAngle));
+            }
+            else if (cosAngle < 0.0) {
+                normal = -normal;
+            }
+
+            const auto newNormal = (normal - *currTangent * normal.dot(*currTangent)).normalized();
+            if (!newNormal) {
+                return std::unexpected{ Status::InvalidCalculation };
+            }
+            normal = *newNormal;
+
+            const auto newBinormal = computeBinormal(*currTangent, normal);
+            if (!newBinormal) {
+                return std::unexpected{ newBinormal.error() };
+            }
+            binormal = *newBinormal;
+
+            basises.push_back({
+                *currTangent,
+                binormal,
+                normal,
+                sampleList[i].point
+                });
+
+            prevTangent = currTangent;
+        }
+
+        if (boundary_ == Boundary::Closed &&
+            basises.size() > 2 &&
+            arcLengths.back() > 1e-9)
+        {
+            const auto& first = basises.front();
+            const auto& last = basises.back();
+
+            const auto targetNormal =
+                (first.normal - last.tangent * first.normal.dot(last.tangent)).normalized();
+
+            if (!targetNormal) {
+                return std::unexpected{ Status::InvalidCalculation };
+            }
+
+            const auto cosError = std::clamp(last.normal.dot(*targetNormal), -1.0, 1.0);
+            const auto sinError = last.binormal.dot(*targetNormal);
+            const auto totalTwistError = std::atan2(sinError, cosError);
+
+            const auto totalLength = arcLengths.back();
+            const auto basisCount = basises.size();
+
+            for (std::size_t i{ 1 }; i < basisCount; ++i) {
+                const auto factor = arcLengths[i] / totalLength;
+                const auto correctionAngle = totalTwistError * factor;
+
+                const auto cosA = std::cos(correctionAngle);
+                const auto sinA = std::sin(correctionAngle);
+
+                auto& basis = basises[i];
+
+                const auto newNormal = (basis.normal * cosA + basis.binormal * sinA).normalized();
+                if (!newNormal) {
+                    return std::unexpected{ Status::InvalidCalculation };
+                }
+
+                const auto newBinormal = computeBinormal(basis.tangent, *newNormal);
+                if (!newBinormal) {
+                    return std::unexpected{ newBinormal.error() };
+                }
+
+                basis.normal = *newNormal;
+                basis.binormal = *newBinormal;
+            }
+        }
+
+        return basises;
+    }
+
+    std::expected<std::vector<TangentBasisEx>, CatmullRomSpline::Status>
+        CatmullRomSpline::adaptiveBasisesByWorldUp(
+        const double tolerance,
+        const std::optional<CameraLodSettings>& cameraLod,
+        const BasisesWorldUpOrientation orientation,
+        const std::optional<std::reference_wrapper<const CatmullRomSpline>>& worldUpSpline,
+        const CoordinateSystem system) const&
+    {
+        const auto samples = adaptiveSample(tolerance, cameraLod);
+        if (!samples) {
+            return std::unexpected{ samples.error() };
+        }
+
+        const auto& sampleList = samples.value();
+        if (sampleList.empty()) {
+            return std::unexpected{ Status::InvalidSpline };
+        }
+
+        const auto numSamples = sampleList.size();
+
+        std::vector<TangentBasisEx> basises;
+        basises.reserve(numSamples);
+
+        for (std::size_t i{ 0 }; i < numSamples; ++i) {
+            const auto tangent = tangentByParameter(sampleList[i].tParam);
+            if (!tangent) {
+                return std::unexpected{ tangent.error() };
+            }
+
+            const auto currTangent = tangent->normalized();
+            if (!currTangent) {
+                return std::unexpected{ Status::InvalidCalculation };
+            }
+
+            Vector3D up{ 0.0, 1.0, 0.0 };
+
+            if (worldUpSpline) {
+                const auto& guide = worldUpSpline->get();
+
+                switch (orientation) {
+                case BasisesWorldUpOrientation::tParam: {
+                    const auto upPoint = guide.pointByParameter(sampleList[i].tParam);
+                    if (!upPoint) {
+                        return std::unexpected{ upPoint.error() };
+                    }
+
+                    const auto direction = (*upPoint - sampleList[i].point).normalized();
+                    if (!direction) {
+                        return std::unexpected{ Status::InvalidCalculation };
+                    }
+
+                    up = *direction;
+                }
+                break;
+                case BasisesWorldUpOrientation::ClosestPoint: {
+                    const auto upPoint = guide.closestPoint(sampleList[i].point);
+                    if (!upPoint) {
+                        return std::unexpected{ upPoint.error() };
+                    }
+
+                    const auto direction = (upPoint->point - sampleList[i].point).normalized();
+                    if (!direction) {
+                        return std::unexpected{ Status::InvalidCalculation };
+                    }
+
+                    up = *direction;
+                }
+                break;
+                default:
+                    return std::unexpected{ Status::InvalidArg };
+                }
+            }
+
+            if (std::abs(currTangent->dot(up)) > 0.999) {
+                up = { 0.0, 0.0, 1.0 };
+            }
+
+            Vector3D binormal;
+            switch (system) {
+            case CoordinateSystem::LeftHanded:
+                binormal = up.cross(*currTangent);
+                break;
+            case CoordinateSystem::RightHanded:
+                binormal = currTangent->cross(up);
+                break;
+            default:
+                return std::unexpected{ Status::InvalidArg };
+            }
+
+            if (!binormal.normalize()) {
+                return std::unexpected{ Status::InvalidCalculation };
+            }
+
+            Vector3D normal;
+            switch (system) {
+            case CoordinateSystem::LeftHanded:
+                normal = currTangent->cross(binormal);
+                break;
+            case CoordinateSystem::RightHanded:
+                normal = binormal.cross(*currTangent);
+                break;
+            default:
+                return std::unexpected{ Status::InvalidArg };
+            }
+
+            if (!normal.normalize()) {
+                return std::unexpected{ Status::InvalidCalculation };
+            }
+
+            basises.push_back({
+                *currTangent,
+                binormal,
+                normal,
+                sampleList[i].point
+            });
+        }
+
+        return basises;
+    }
+
+    CatmullRomSpline::State CatmullRomSpline::state() const& noexcept {
+        return state_;
+    }
+}

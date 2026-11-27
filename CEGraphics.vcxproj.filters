@@ -1,0 +1,29 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Resource Files">
+      <UniqueIdentifier>{67DA6AB6-F800-4c08-8B7A-83BB121AAD01}</UniqueIdentifier>
+      <Extensions>rc;ico;cur;bmp;dlg;rc2;rct;bin;rgs;gif;jpg;jpeg;jpe;resx;tiff;tif;png;wav;mfcribbon-ms</Extensions>
+    </Filter>
+    <Filter Include="source">
+      <UniqueIdentifier>{8f9d4537-34d4-4665-bf21-de827b8434bc}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="source\splines">
+      <UniqueIdentifier>{61199cf0-ebb8-4196-94fd-e676beb10e0c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="source\types">
+      <UniqueIdentifier>{2c2f669a-ffc0-48d5-a901-2627f1f8c97e}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="source\splines\Cgr.CatmullRomSpline.ixx">
+      <Filter>source\splines</Filter>
+    </ClCompile>
+    <ClCompile Include="source\types\Cgr.Types.ixx">
+      <Filter>source\types</Filter>
+    </ClCompile>
+    <ClCompile Include="source\types\Cgr.Meta.ixx">
+      <Filter>source\types</Filter>
+    </ClCompile>
+  </ItemGroup>
+</Project>
