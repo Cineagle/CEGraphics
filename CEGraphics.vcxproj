@@ -147,6 +147,9 @@
     <ClCompile Include="source\types\Cgr.Meta.ixx" />
     <ClCompile Include="source\types\Cgr.Types.ixx" />
   </ItemGroup>
+  <ItemGroup>
+    <Manifest Include="manifest.manifest" />
+  </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>

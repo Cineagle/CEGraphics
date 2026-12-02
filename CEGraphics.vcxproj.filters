@@ -26,4 +26,7 @@
       <Filter>source\types</Filter>
     </ClCompile>
   </ItemGroup>
+  <ItemGroup>
+    <Manifest Include="manifest.manifest" />
+  </ItemGroup>
 </Project>

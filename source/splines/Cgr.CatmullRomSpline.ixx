@@ -9,6 +9,8 @@ export import std;
 
 export namespace Cgr
 {
+    // Method parameters are described below before each method definition.
+
     class CatmullRomSpline {
     public:
         enum class Boundary { Opened, Closed };
@@ -224,6 +226,14 @@ export namespace Cgr
 
 namespace Cgr
 {
+    // For the Opened type the class requires passing at least 2 points, for Closed at 
+    // least 3 points. 
+    // For the Opened type the method will extrapolate the first and last points; 
+    // these extrapolated points are needed only for the correct work of
+    // the interpolation algorithm. 
+    // For the Closed type the method will use the last point as an extrapolated point 
+    // for the first point, the second point as an extrapolated point for the last point,
+    // and the first point as an additional point to make the spline closed.
     CatmullRomSpline::Status CatmullRomSpline::setPoints(
         ForwardedAs<std::vector<Point3D>> auto&& points, 
         const Boundary boundary)&
@@ -344,6 +354,8 @@ namespace Cgr
         return Status::Success;
     }
 
+    // Computes centripetal knot parameterization (alpha = 0.5, step = sqrt(distance)) and
+    // normalizes the parameters so the active spline domain (excluding phantom points) spans [0.0, 1.0].
     CatmullRomSpline::Status CatmullRomSpline::parameterize()& {
         assert(
             points_.size() >= 4 && 
@@ -389,6 +401,8 @@ namespace Cgr
         return Status::Success;
     }
 
+    // Computes the arc length of each active segment via numerical integration and builds
+    // a prefix-sum table (cumulativeLengths_) of cumulative arc lengths along the spline.
     CatmullRomSpline::Status CatmullRomSpline::calculateLength()& {
         assert(
             points_.size() >= 4 &&
@@ -432,6 +446,8 @@ namespace Cgr
         return Status::Success;
     }
 
+    // Computes the partial arc length of a spline segment over [0.0, localT] using 5-point
+    // Gauss-Legendre quadrature.
     std::expected<double, CatmullRomSpline::Status> CatmullRomSpline::integrateSegmentLength(
         const std::size_t segmentIndex,
         const double localT) const&
@@ -518,6 +534,8 @@ namespace Cgr
         return result;
     }
 
+    // Evaluates the first derivative of the non-uniform Catmull-Rom spline with respect to the
+    // local segment parameter using the Barry-Goldman pyramidal algorithm.
     std::expected<Vector3D, CatmullRomSpline::Status> CatmullRomSpline::interpolateDerivative(
         const std::size_t segmentIndex,
         const double globalT) const& noexcept
@@ -614,6 +632,9 @@ namespace Cgr
         return result.derivative;
     }
 
+    // Evaluates the second derivative with respect to globalT by converting the non-uniform
+    // Catmull-Rom segment into cubic Hermite polynomial form from finite-difference endpoint
+    // tangents.
     std::expected<Vector3D, CatmullRomSpline::Status> CatmullRomSpline::interpolateSecondDerivative(
         const std::size_t segmentIndex,
         const double globalT) const& noexcept
@@ -690,6 +711,8 @@ namespace Cgr
         return *result;
     }
 
+    // Computes and stores the axis-aligned bounding box (AABB) for each active spline segment
+    // (excluding internal phantom segments).
     CatmullRomSpline::Status CatmullRomSpline::calculateBoundingBoxes()& {
         assert(
             points_.size() >= 4 &&
@@ -718,6 +741,7 @@ namespace Cgr
         return Status::Success;
     }
 
+    // Computes the exact axis-aligned bounding box (AABB) of a segment.
     std::expected<BoundingBox3D, CatmullRomSpline::Status> CatmullRomSpline::calculateSegmentBoundingBox(
         const std::size_t segmentIndex) const&
     {
@@ -934,6 +958,7 @@ namespace Cgr
         return setPoints(std::move(copy), boundary_);
     }
 
+    // Point index starts from 0.
     CatmullRomSpline::Status CatmullRomSpline::insertPointBeforePointIndex(
         const std::size_t pointIndex, 
         const Point3D& point)&
@@ -960,6 +985,7 @@ namespace Cgr
         return setPoints(std::move(copy), boundary_);
     }
 
+    // Point index starts from 0.
     CatmullRomSpline::Status CatmullRomSpline::insertPointAfterPointIndex(
         const std::size_t pointIndex,
         const Point3D& point)&
@@ -986,6 +1012,10 @@ namespace Cgr
         return setPoints(std::move(copy), boundary_);
     }
 
+    // tParam is assumed to be in the range 0.0 - 1.0. A value out of that range will be 
+    // clamped to that range. If the point parameter is nullopt, then the point will be
+    // found at the given tParam and inserted between the points that surround the passed
+    // tParam. Otherwise, the given point will be inserted there.
     CatmullRomSpline::Status CatmullRomSpline::insertPointAtParameter(
         const double tParam, 
         const std::optional<Point3D>& point)&
@@ -1031,6 +1061,11 @@ namespace Cgr
         return setPoints(std::move(copy), boundary_);
     }
 
+    // length is assumed to be in the range >= 0.0 (up to total spline length). 
+    // A value out of that range will be clamped to that range. If the point 
+    // parameter is nullopt, then the point will be found at the given length and 
+    // inserted between the points that surround the passed length. 
+    // Otherwise, the given point will be inserted there.
     CatmullRomSpline::Status CatmullRomSpline::insertPointAtLength(
         const double length, 
         const std::optional<Point3D>& point)&
@@ -1043,6 +1078,11 @@ namespace Cgr
         return insertPointAtParameter(*globalT, point);
     }
 
+    // ratio is assumed to be in the range 0.0 - 1.0. 
+    // A value out of that range will be clamped to that range. If the point 
+    // parameter is nullopt, then the point will be found at the given ratio and 
+    // inserted between the points that surround the passed ratio. 
+    // Otherwise, the given point will be inserted there.
     CatmullRomSpline::Status CatmullRomSpline::insertPointAtLengthRatio(
         const double ratio, 
         const std::optional<Point3D>& point)&
@@ -1055,6 +1095,10 @@ namespace Cgr
         return insertPointAtLength(clampedRatio * length_, point);
     }
 
+    // targetPoint is used to find the closest point on the spline. If the point
+    // parameter is nullopt, then that closest point on the spline will be inserted 
+    // between the points that surround it. Otherwise, the given point will be 
+    // inserted there.
     CatmullRomSpline::Status CatmullRomSpline::insertPointAtClosestPoint(
         const Point3D& targetPoint, 
         const std::optional<Point3D>& point)&
@@ -1067,6 +1111,10 @@ namespace Cgr
         return insertPointAtParameter(*globalT, point);
     }
 
+    // segmentIndex starts from 0 and is assumed to be in the valid segment range. A value out of
+    // that range will be clamped to that range. If the point parameter is nullopt, then the midpoint
+    // of the given segment will be found and inserted between its endpoints. Otherwise, the given
+    // point will be inserted there.
     CatmullRomSpline::Status CatmullRomSpline::insertPointAtSegmentIndex(
         const std::size_t segmentIndex,
         const std::optional<Point3D>& point)&
@@ -1112,6 +1160,9 @@ namespace Cgr
         return setPoints(std::move(copy), boundary_);
     }
 
+    // pointIndex starts from 0 and is assumed to be in the valid point range. A value out of
+    // that range will be clamped to that range. The point at the given index will be replaced
+    // with the passed point.
     CatmullRomSpline::Status CatmullRomSpline::replacePoint(
         const std::size_t pointIndex,
         const Point3D& point)&
@@ -1138,6 +1189,9 @@ namespace Cgr
         return setPoints(std::move(copy), boundary_);
     }
 
+    // pointIndex starts from 0 and is assumed to be in the valid point range. A value out of
+    // that range will be clamped to that range. The point at the given index will be removed
+    // (requires enough remaining points to keep the spline valid).
     CatmullRomSpline::Status CatmullRomSpline::removePoint(const std::size_t pointIndex)& {
         const auto count = pointsCount();
         if (!count) {
@@ -1316,6 +1370,8 @@ namespace Cgr
         return totalBoundingBox_;
     }
 
+    // segmentIndex starts from 0 and is assumed to be in the valid segment range. A value out of
+    // that range will be clamped to that range. Returns the bounding box of the segment at the given index.
     std::expected<BoundingBox3D, CatmullRomSpline::Status> CatmullRomSpline::segmentBoundingBox(
         const std::size_t segmentIndex) const&
     {
@@ -1329,6 +1385,9 @@ namespace Cgr
         return boundingBoxes_[clampedIndex];
     }
 
+    // tParam is assumed to be in the range 0.0 - 1.0. A value out of that range will be clamped to
+    // that range. Returns the index (starting from 0) of the control point closest in parameter
+    // to the given tParam.
     std::expected<std::size_t, CatmullRomSpline::Status> CatmullRomSpline::pointIndexByParameter(
         const double tParam) const&
     {
@@ -1347,6 +1406,9 @@ namespace Cgr
         return clampedT < half ? *segmentIndex : *segmentIndex + 1;
     }
 
+    // length is assumed to be in the range >= 0.0 (up to total spline length). A value out of that
+    // range will be clamped to that range. Returns the index (starting from 0) of the control point
+    // closest in parameter to the given length.
     std::expected<std::size_t, CatmullRomSpline::Status> CatmullRomSpline::pointIndexByLength(
         const double length) const&
     {
@@ -1358,6 +1420,9 @@ namespace Cgr
         return pointIndexByParameter(*globalT);
     }
 
+    // ratio is assumed to be in the range 0.0 - 1.0. A value out of that range will be clamped to
+    // that range. Returns the index (starting from 0) of the control point closest in parameter
+    // to the given ratio.
     std::expected<std::size_t, CatmullRomSpline::Status> CatmullRomSpline::pointIndexByLengthRatio(
         const double ratio) const&
     {
@@ -1369,6 +1434,8 @@ namespace Cgr
         return pointIndexByLength(clampedRatio * length_);
     }
 
+    // targetPoint is used to find the closest point on the spline. Returns the index (starting from 0)
+    // of the control point closest in parameter to that closest point on the spline.
     std::expected<std::size_t, CatmullRomSpline::Status> CatmullRomSpline::pointIndexByClosestPoint(
         const Point3D& targetPoint) const&
     {
@@ -1380,6 +1447,9 @@ namespace Cgr
         return pointIndexByParameter(*globalT);
     }
 
+    // tolerance must be > 0.0 (values below 1e-6 will be clamped to 1e-6) and defines the maximum
+    // allowed approximation error. If cameraLod is provided, its fields must be valid (finite cameraPos,
+    // referenceDistance > 0.0, 0.0 <= minDistance <= maxDistance) to scale tolerance per segment by distance.
     std::expected<std::vector<ParamPoint>, CatmullRomSpline::Status> CatmullRomSpline::adaptiveSample(
         const double tolerance,
         const std::optional<CameraLodSettings>& cameraLod) const&
@@ -1430,6 +1500,7 @@ namespace Cgr
         return points;
     }
 
+    // Recursively subdivides a segment interval [tA, tB] by bisection.
     void CatmullRomSpline::adaptiveSample(
         const std::size_t segmentIndex, 
         const Point3D& pA,
@@ -1498,6 +1569,7 @@ namespace Cgr
         }
     }
 
+    // Computes distance-based LOD tolerance.
     double CatmullRomSpline::calculateSegmentTolerance(
         const double baseTolerance, 
         const BoundingBox3D& segmentBox,
@@ -1528,6 +1600,8 @@ namespace Cgr
             std::numeric_limits<double>::max());
     }
 
+    // pointIndex starts from 0 and is assumed to be in the valid point range. A value out of
+    // that range will be clamped to that range. Returns the control point at the given index.
     std::expected<Point3D, CatmullRomSpline::Status> CatmullRomSpline::pointByPointIndex(
         const std::size_t pointIndex) const&
     {
@@ -1545,6 +1619,8 @@ namespace Cgr
         return points_[clampedIndex + 1];
     }
 
+    // tParam is assumed to be in the range 0.0 - 1.0. A value out of that range will be clamped to
+    // that range. Returns the interpolated point on the spline at the given tParam.
     std::expected<Point3D, CatmullRomSpline::Status> CatmullRomSpline::pointByParameter(
         const double tParam) const&
     {
@@ -1565,6 +1641,8 @@ namespace Cgr
         return point;
     }
 
+    // Evaluates a 3D point on the non-uniform Catmull-Rom spline at globalT using the
+    // Barry-Goldman pyramidal recursive linear interpolation algorithm.
     std::expected<Point3D, CatmullRomSpline::Status> CatmullRomSpline::interpolate(
         const std::size_t segmentIndex,
         const double globalT) const&
@@ -1630,6 +1708,8 @@ namespace Cgr
         return c;
     }
 
+    // length is assumed to be in the range >= 0.0 (up to total spline length). A value out of that
+    // range will be clamped to that range. Returns the interpolated point on the spline at the given length.
     std::expected<Point3D, CatmullRomSpline::Status> CatmullRomSpline::pointByLength(
         const double length) const&
     {
@@ -1657,6 +1737,8 @@ namespace Cgr
         return pointByParameter(*globalT);
     }
 
+    // ratio is assumed to be in the range 0.0 - 1.0. A value out of that range will be clamped to
+    // that range. Returns the interpolated point on the spline at the given ratio.
     std::expected<Point3D, CatmullRomSpline::Status> CatmullRomSpline::pointByLengthRatio(
         const double ratio) const& 
     {
@@ -1668,6 +1750,8 @@ namespace Cgr
         return pointByLength(clampedRatio * length_);
     }
 
+    // targetPoint is used to find the closest point on the spline. Returns that closest point
+    // along with its parameter on the spline.
     std::expected<ParamPoint, CatmullRomSpline::Status> CatmullRomSpline::closestPoint(
         const Point3D& targetPoint) const&
     {
@@ -1684,6 +1768,7 @@ namespace Cgr
         return ParamPoint{ *point, *globalT };
     }
 
+    // Returns the number of valid spline segments (excluding internal extrapolated control points).
     std::expected<std::size_t, CatmullRomSpline::Status>
         CatmullRomSpline::segmentsCount() const& noexcept
     {
@@ -1694,6 +1779,8 @@ namespace Cgr
         return points_.size() - 3;
     }
 
+    // tParam is assumed to be in the range 0.0 - 1.0. A value out of that range will be clamped to
+    // that range. Returns the index (starting from 0) of the segment containing the given tParam.
     std::expected<std::size_t, CatmullRomSpline::Status> CatmullRomSpline::segmentIndexByParameter(
         const double tParam) const&
     {
@@ -1724,6 +1811,9 @@ namespace Cgr
         return std::min(index, lastSegmentIndex);
     }
 
+    // length is assumed to be in the range >= 0.0 (up to total spline length). A value out of that
+    // range will be clamped to that range. Returns the index (starting from 0) of the segment
+    // containing the given length.
     std::expected<std::size_t, CatmullRomSpline::Status> CatmullRomSpline::segmentIndexByLength(
         const double length) const&
     {
@@ -1754,6 +1844,8 @@ namespace Cgr
         return std::min(index, lastSegmentIndex);
     }
 
+    // ratio is assumed to be in the range 0.0 - 1.0. A value out of that range will be clamped to
+    // that range. Returns the index (starting from 0) of the segment containing the given ratio.
     std::expected<std::size_t, CatmullRomSpline::Status> CatmullRomSpline::segmentIndexByLengthRatio(
         const double ratio) const&
     {
@@ -1765,6 +1857,8 @@ namespace Cgr
         return segmentIndexByLength(clampedRatio * length_);
     }
 
+    // targetPoint is used to find the closest point on the spline. Returns the index (starting from 0)
+    // of the segment containing that closest point on the spline.
     std::expected<std::size_t, CatmullRomSpline::Status> CatmullRomSpline::segmentIndexByClosestPoint(
         const Point3D& targetPoint) const&
     {
@@ -1776,6 +1870,9 @@ namespace Cgr
         return segmentIndexByParameter(*globalT);
     }
 
+    // pointIndex starts from 0 and is assumed to be in the valid point range. A value out of
+    // that range will be clamped to that range. Returns the parameter (in the range 0.0 - 1.0)
+    // corresponding to the control point at the given index.
     std::expected<double, CatmullRomSpline::Status> CatmullRomSpline::parameterByPointIndex(
         const std::size_t pointIndex) const&
     {
@@ -1793,6 +1890,9 @@ namespace Cgr
         return params_[clampedIndex + 1];
     }
 
+    // length is assumed to be in the range >= 0.0 (up to total spline length). A value out of that
+    // range will be clamped to that range. Returns the parameter (in the range 0.0 - 1.0)
+    // corresponding to the given length along the spline.
     std::expected<double, CatmullRomSpline::Status> CatmullRomSpline::parameterByLength(
         const double length) const&
     {
@@ -1923,6 +2023,8 @@ namespace Cgr
         return std::clamp(globalT, 0.0, 1.0);
     }
 
+    // ratio is assumed to be in the range 0.0 - 1.0. A value out of that range will be clamped to
+    // that range. Returns the parameter (in the range 0.0 - 1.0) corresponding to the given length ratio.
     std::expected<double, CatmullRomSpline::Status> CatmullRomSpline::parameterByLengthRatio(
         const double ratio) const& 
     {
@@ -1934,6 +2036,8 @@ namespace Cgr
         return parameterByLength(clampedRatio * length_);
     }
 
+    // targetPoint must be a finite 3D point and is used to find the closest point on the spline.
+    // Returns the parameter (in the range 0.0 - 1.0) corresponding to that closest point on the spline.
     std::expected<double, CatmullRomSpline::Status> CatmullRomSpline::parameterByClosestPoint(
         const Point3D& targetPoint) const&
     {
@@ -2040,6 +2144,7 @@ namespace Cgr
         return std::clamp(bestGlobalT, 0.0, 1.0);
     }
 
+    // Refines the closest-point parameter on a segment via Golden-Section Search.
     std::expected<std::pair<double, double>, CatmullRomSpline::Status> CatmullRomSpline::goldenRatioRefinement(
         const std::size_t segmentIndex, 
         const Point3D& targetPoint, 
@@ -2139,6 +2244,9 @@ namespace Cgr
         return length_;
     }
 
+    // pointIndex starts from 0 and is assumed to be in the valid point range. A value out of
+    // that range will be clamped to that range. Returns the cumulative length along the spline
+    // from the start to the control point at the given index.
     std::expected<double, CatmullRomSpline::Status> CatmullRomSpline::lengthByPointIndex(
         const std::size_t pointIndex) const&
     {
@@ -2152,6 +2260,8 @@ namespace Cgr
         return cumulativeLengths_[clampedIndex];
     }
 
+    // tParam is assumed to be in the range 0.0 - 1.0. A value out of that range will be clamped to
+    // that range. Returns the cumulative length along the spline from the start to the given tParam.
     std::expected<double, CatmullRomSpline::Status> CatmullRomSpline::lengthByParameter(
         const double tParam) const&
     {
@@ -2212,6 +2322,8 @@ namespace Cgr
         return std::clamp(totalAccumulatedLength, 0.0, length_);
     }
 
+    // ratio is assumed to be in the range 0.0 - 1.0. A value out of that range will be clamped to
+    // that range. Returns the length along the spline corresponding to the given ratio.
     std::expected<double, CatmullRomSpline::Status> CatmullRomSpline::lengthByLengthRatio(
         const double ratio) const& 
     {
@@ -2233,6 +2345,9 @@ namespace Cgr
         return length;
     }
 
+    // length is assumed to be in the range >= 0.0 (up to total spline length). A value out of that
+    // range will be clamped to that range. Returns the normalized length ratio (in the range 0.0 - 1.0)
+    // corresponding to the given length along the spline.
     std::expected<double, CatmullRomSpline::Status> CatmullRomSpline::lengthRatioByLength(
         const double length) const& 
     {
@@ -2258,6 +2373,8 @@ namespace Cgr
         return std::clamp(ratio, 0.0, 1.0);
     }
 
+    // targetPoint must be a finite 3D point and is used to find the closest point on the spline.
+    // Returns the cumulative length along the spline from the start to that closest point.
     std::expected<double, CatmullRomSpline::Status> CatmullRomSpline::lengthByClosestPoint(
         const Point3D& targetPoint) const&
     {
@@ -2269,6 +2386,9 @@ namespace Cgr
         return lengthByParameter(*globalT);
     }
 
+    // pointIndex starts from 0 and is assumed to be in the valid point range. A value out of
+    // that range will be clamped to that range. Returns the tangent vector at the control point
+    // at the given index, normalized to unit length if normalized is true.
     std::expected<Vector3D, CatmullRomSpline::Status> CatmullRomSpline::tangentByPointIndex(
         const std::size_t pointIndex, 
         const bool normalized) const&
@@ -2281,6 +2401,9 @@ namespace Cgr
         return tangentByParameter(*globalT, normalized);
     }
 
+    // tParam is assumed to be in the range 0.0 - 1.0. A value out of that range will be clamped to
+    // that range. Returns the tangent vector at the given tParam, normalized to unit length if
+    // normalized is true.
     std::expected<Vector3D, CatmullRomSpline::Status> CatmullRomSpline::tangentByParameter(
         const double tParam, 
         const bool normalized) const&
@@ -2323,6 +2446,9 @@ namespace Cgr
         return *velocity;
     }
 
+    // length is assumed to be in the range >= 0.0 (up to total spline length). A value out of that
+    // range will be clamped to that range. Returns the tangent vector at the given length along
+    // the spline, normalized to unit length if normalized is true.
     std::expected<Vector3D, CatmullRomSpline::Status> CatmullRomSpline::tangentByLength(
         const double length, 
         const bool normalized) const&
@@ -2335,6 +2461,9 @@ namespace Cgr
         return tangentByParameter(*globalT, normalized);
     }
 
+    // ratio is assumed to be in the range 0.0 - 1.0. A value out of that range will be clamped to
+    // that range. Returns the tangent vector at the given length ratio along the spline,
+    // normalized to unit length if normalized is true.
     std::expected<Vector3D, CatmullRomSpline::Status> CatmullRomSpline::tangentByLengthRatio(
         const double ratio, 
         const bool normalized) const&
@@ -2347,6 +2476,9 @@ namespace Cgr
         return tangentByLength(clampedRatio * length_, normalized);
     }
 
+    // targetPoint must be a finite 3D point and is used to find the closest point on the spline.
+    // Returns the tangent vector at that closest point on the spline, normalized to unit length
+    // if normalized is true.
     std::expected<Vector3D, CatmullRomSpline::Status> CatmullRomSpline::tangentByClosestPoint(
         const Point3D& targetPoint, 
         const bool normalized) const&
@@ -2359,6 +2491,9 @@ namespace Cgr
         return tangentByParameter(*globalT, normalized);
     }
 
+    // pointIndex starts from 0 and is assumed to be in the valid point range. A value out of
+    // that range will be clamped to that range. Returns the normal vector at the control point
+    // at the given index, normalized to unit length if normalized is true.
     std::expected<Vector3D, CatmullRomSpline::Status> CatmullRomSpline::normalByPointIndex(
         const std::size_t pointIndex, 
         const bool normalized) const&
@@ -2371,6 +2506,9 @@ namespace Cgr
         return normalByParameter(*globalT, normalized);
     }
 
+    // tParam is assumed to be in the range 0.0 - 1.0. A value out of that range will be clamped to
+    // that range. Returns the normal vector at the given tParam, normalized to unit length if
+    // normalized is true.
     std::expected<Vector3D, CatmullRomSpline::Status> CatmullRomSpline::normalByParameter(
         const double tParam, 
         const bool normalized) const&
@@ -2430,6 +2568,9 @@ namespace Cgr
         return perpendicularPart;
     }
 
+    // length is assumed to be in the range >= 0.0 (up to total spline length). A value out of that
+    // range will be clamped to that range. Returns the normal vector at the given length along
+    // the spline, normalized to unit length if normalized is true.
     std::expected<Vector3D, CatmullRomSpline::Status> CatmullRomSpline::normalByLength(
         const double length, 
         const bool normalized) const&
@@ -2442,6 +2583,9 @@ namespace Cgr
         return normalByParameter(*globalT, normalized);
     }
 
+    // ratio is assumed to be in the range 0.0 - 1.0. A value out of that range will be clamped to
+    // that range. Returns the normal vector at the given length ratio along the spline,
+    // normalized to unit length if normalized is true.
     std::expected<Vector3D, CatmullRomSpline::Status> CatmullRomSpline::normalByLengthRatio(
         const double ratio, 
         const bool normalized) const&
@@ -2454,6 +2598,9 @@ namespace Cgr
         return normalByLength(clampedRatio * length_, normalized);
     }
 
+    // targetPoint must be a finite 3D point and is used to find the closest point on the spline.
+    // Returns the normal vector at that closest point on the spline, normalized to unit length
+    // if normalized is true.
     std::expected<Vector3D, CatmullRomSpline::Status> CatmullRomSpline::normalByClosestPoint(
         const Point3D& targetPoint, 
         const bool normalized) const&
@@ -2466,6 +2613,9 @@ namespace Cgr
         return normalByParameter(*globalT, normalized);
     }
 
+    // pointIndex starts from 0 and is assumed to be in the valid point range. A value out of
+    // that range will be clamped to that range. Returns the curvature of the spline at the control
+    // point at the given index.
     std::expected<double, CatmullRomSpline::Status> CatmullRomSpline::curvatureByPointIndex(
         const std::size_t pointIndex) const&
     {
@@ -2477,6 +2627,8 @@ namespace Cgr
         return curvatureByParameter(*globalT);
     }
 
+    // tParam is assumed to be in the range 0.0 - 1.0. A value out of that range will be clamped to
+    // that range. Returns the curvature of the spline at the given tParam.
     std::expected<double, CatmullRomSpline::Status> CatmullRomSpline::curvatureByParameter(
         const double tParam) const&
     {
@@ -2545,6 +2697,8 @@ namespace Cgr
         return curvature;
     }
 
+    // length is assumed to be in the range >= 0.0 (up to total spline length). A value out of that
+    // range will be clamped to that range. Returns the curvature of the spline at the given length.
     std::expected<double, CatmullRomSpline::Status> CatmullRomSpline::curvatureByLength(
         const double length) const&
     {
@@ -2556,6 +2710,8 @@ namespace Cgr
         return curvatureByParameter(*globalT);
     }
 
+    // ratio is assumed to be in the range 0.0 - 1.0. A value out of that range will be clamped to
+    // that range. Returns the curvature of the spline at the given length ratio.
     std::expected<double, CatmullRomSpline::Status> CatmullRomSpline::curvatureByLengthRatio(
         const double ratio) const&
     {
@@ -2566,6 +2722,9 @@ namespace Cgr
         const auto clampedRatio = std::clamp(ratio, 0.0, 1.0);
         return curvatureByLength(clampedRatio * length_);
     }
+
+    // targetPoint must be a finite 3D point and is used to find the closest point on the spline.
+    // Returns the curvature of the spline at that closest point.
 
     std::expected<double, CatmullRomSpline::Status> CatmullRomSpline::curvatureByClosestPoint(
         const Point3D& targetPoint) const&
@@ -2578,6 +2737,10 @@ namespace Cgr
         return curvatureByParameter(*globalT);
     }
 
+    // pointIndex starts from 0 and is assumed to be in the valid point range. A value out of
+    // that range will be clamped to that range. Returns an orthonormal tangent basis (using +Y as
+    // reference up, or +Z when nearly collinear) oriented according to the given coordinate system
+    // (LeftHanded or RightHanded) at the control point at the given index.
     std::expected<TangentBasis, CatmullRomSpline::Status> CatmullRomSpline::basisByPointIndex(
         const std::size_t pointIndex,
         const CoordinateSystem system) const&
@@ -2590,6 +2753,9 @@ namespace Cgr
         return basisByParameter(*globalT, system);
     }
 
+    // tParam is assumed to be in the range 0.0 - 1.0. A value out of that range will be clamped to
+    // that range. Returns an orthonormal tangent basis (using +Y as reference up, or +Z when nearly
+    // collinear) oriented according to the given coordinate system (LeftHanded or RightHanded).
     std::expected<TangentBasis, CatmullRomSpline::Status> CatmullRomSpline::basisByParameter(
         const double tParam, 
         const CoordinateSystem system) const&
@@ -2647,6 +2813,10 @@ namespace Cgr
         return basis;
     }
 
+    // length is assumed to be in the range >= 0.0 (up to total spline length). A value out of that
+    // range will be clamped to that range. Returns an orthonormal tangent basis (using +Y as
+    // reference up, or +Z when nearly collinear) oriented according to the given coordinate system
+    // (LeftHanded or RightHanded) at the given length along the spline.
     std::expected<TangentBasis, CatmullRomSpline::Status> CatmullRomSpline::basisByLength(
         const double length, 
         const CoordinateSystem system) const&
@@ -2659,6 +2829,10 @@ namespace Cgr
         return basisByParameter(*globalT, system);
     }
 
+    // ratio is assumed to be in the range 0.0 - 1.0. A value out of that range will be clamped to
+    // that range. Returns an orthonormal tangent basis (using +Y as reference up, or +Z when nearly
+    // collinear) oriented according to the given coordinate system (LeftHanded or RightHanded)
+    // at the given length ratio along the spline.
     std::expected<TangentBasis, CatmullRomSpline::Status> CatmullRomSpline::basisByLengthRatio(
         const double ratio, 
         const CoordinateSystem system) const&
@@ -2671,6 +2845,9 @@ namespace Cgr
         return basisByLength(clampedRatio * length_, system);
     }
 
+    // targetPoint must be a finite 3D point and is used to find the closest point on the spline.
+    // Returns an orthonormal tangent basis (using +Y as reference up, or +Z when nearly collinear)
+    // oriented according to the given coordinate system (LeftHanded or RightHanded) at that closest point.
     std::expected<TangentBasis, CatmullRomSpline::Status> CatmullRomSpline::basisByClosestPoint(
         const Point3D& targetPoint, 
         const CoordinateSystem system) const&
@@ -2683,6 +2860,10 @@ namespace Cgr
         return basisByParameter(*globalT, system);
     }
 
+    // tolerance must be > 0.0 (clamped to >= 1e-6) and defines the maximum sampling error.
+    // cameraLod optionally scales tolerance per segment by distance if its fields are valid.
+    // Returns orthonormal frames along adaptive samples via parallel transport (with twist
+    // distribution for Closed splines) in the given coordinate system (LeftHanded or RightHanded).
     std::expected<std::vector<TangentBasisEx>, CatmullRomSpline::Status> 
         CatmullRomSpline::adaptiveBasisesByParallelTransport(
         const double tolerance, 
@@ -2870,6 +3051,11 @@ namespace Cgr
         return basises;
     }
 
+    // tolerance must be > 0.0 (clamped to >= 1e-6) and defines the maximum sampling error.
+    // cameraLod optionally scales tolerance per segment by distance if its fields are valid.
+    // orientation selects how worldUpSpline is sampled (by tParam or ClosestPoint); if worldUpSpline
+    // is nullopt, +Y is used as up (falling back to +Z when nearly collinear with tangent).
+    // Returns orthonormal frames along adaptive samples in the given coordinate system.
     std::expected<std::vector<TangentBasisEx>, CatmullRomSpline::Status>
         CatmullRomSpline::adaptiveBasisesByWorldUp(
         const double tolerance,
