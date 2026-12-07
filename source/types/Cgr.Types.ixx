@@ -77,6 +77,12 @@ export namespace Cgr
     };
 
 
+    enum class Duplication {
+        Allow,
+        Disallow
+    };
+
+
     class TangentBasis {
     public:
         Vector3D tangent;
@@ -106,11 +112,11 @@ export namespace Cgr
     };
 
 
-    class ParamLengthPoint :
-        public ParamPoint
-    {
+    class ParamLengthRatio {
     public:
+        double tParam{};
         double length{};
+        double lengthRatio{};
     };
 
 

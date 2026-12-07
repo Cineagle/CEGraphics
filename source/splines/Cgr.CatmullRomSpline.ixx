@@ -44,8 +44,6 @@ export namespace Cgr
         std::expected<std::size_t, Status> pointsCount() const& noexcept;
         std::expected<std::vector<Point3D>, Status> points() const&;
         std::expected<std::span<const Point3D>, Status> pointsView() const& noexcept;
-        std::expected<std::vector<double>, Status> params() const&;
-        std::expected<std::vector<ParamLengthPoint>, Status> paramLengthPoints() const&;
 
         std::expected<std::vector<BoundingBox3D>, Status> boundingBoxes() const&;
         std::expected<BoundingBox3D, Status> totalBoundingBox() const& noexcept;
@@ -80,7 +78,20 @@ export namespace Cgr
         std::expected<double, Status> parameterByLengthRatio(const double ratio) const&;
         std::expected<double, Status> parameterByClosestPoint(const Point3D& targetPoint) const&;
 
+        std::expected<std::vector<double>, Status> params(
+            const Duplication duplication = Duplication::Disallow) const&;
+
+        std::expected<std::vector<double>, Status> lengths(
+            const Duplication duplication = Duplication::Disallow) const& noexcept;
+
+        std::expected<std::vector<double>, Status> lengthsRatios(
+            const Duplication duplication = Duplication::Disallow) const&;
+
+        std::expected<std::vector<ParamLengthRatio>, Status> paramsLengthsRatios(
+            const Duplication duplication = Duplication::Disallow) const&;
+        
         std::expected<double, Status> length() const& noexcept;
+
         std::expected<double, Status> lengthByPointIndex(const std::size_t pointIndex) const&;
         std::expected<double, Status> lengthByParameter(const double tParam) const&;
         std::expected<double, Status> lengthByLengthRatio(const double ratio) const&;
@@ -166,6 +177,7 @@ export namespace Cgr
             const CoordinateSystem system = CoordinateSystem::LeftHanded) const&;
 
         State state() const& noexcept;
+        std::expected<bool, Status> hasDuplicatedPoints() const& noexcept;
     private:
         Status parameterize()&;
         Status calculateLength()&;
@@ -215,9 +227,15 @@ export namespace Cgr
     private:
         Boundary boundary_{ Boundary::Opened };
         std::vector<Point3D> points_;
+        std::vector<bool> pointsDuplicationFlags_;
+        bool hasDuplicatedPoints_{};;
         std::vector<double> params_;
-        std::vector<double> cumulativeLengths_;
-        double length_{};
+        std::vector<double> paramsDuplicated_;
+        std::vector<double> lengths_;
+        std::vector<double> lengthsDuplicated_;
+        double totalLength_{};
+        std::vector<double> lengthsRatios_;
+        std::vector<double> lengthsRatiosDuplicated_;
         std::vector<BoundingBox3D> boundingBoxes_;
         BoundingBox3D totalBoundingBox_;
         State state_{ State::Invalid };
@@ -243,40 +261,63 @@ namespace Cgr
         }
 
         const auto minCountRequired = (boundary == Boundary::Opened ? 2 : 3);
+        const auto pointsSize = points.size();
 
-        if (points.size() < minCountRequired) {
+        if (pointsSize < minCountRequired) {
             return Status::InvalidArg;
         }
 
-        for (const auto& point : points) {
-            if (!point.isFinite()) {
+        if (!points.front().isFinite()) {
+            return Status::InvalidArg;
+        }
+
+        std::vector<bool> duplicationFlags;
+        duplicationFlags.reserve(pointsSize);
+        duplicationFlags.push_back(false);
+
+        const auto end = points.end();
+
+        for (auto prev = points.begin(), curr = std::next(prev); curr != end; ++prev, ++curr) {
+            if (!curr->isFinite()) {
                 return Status::InvalidArg;
             }
+
+            duplicationFlags.push_back(*curr == *prev);
         }
 
-        auto copy = std::forward<decltype(points)>(points);
+        assert(
+            !duplicationFlags.front() &&
+            "First flag cannot be '+' (duplicate)");
 
-        const auto [first, last] = std::ranges::unique(copy, std::equal_to<>{});
-        copy.erase(first, last);
+        auto uniquePoints = std::forward<decltype(points)>(points);
+
+        const auto [first, last] = std::ranges::unique(uniquePoints, std::equal_to<>{});
+        uniquePoints.erase(first, last);
 
         if (boundary == Boundary::Closed &&
-            copy.size() > 1 &&
-            copy.front() == copy.back())
+            uniquePoints.size() > 1 &&
+            uniquePoints.front() == uniquePoints.back())
         {
-            copy.pop_back();
+            uniquePoints.pop_back();
         }
 
-        if (copy.size() < minCountRequired) {
+        if (uniquePoints.size() < minCountRequired) {
             return Status::InvalidArg;
         }
 
-        copy.reserve(copy.size() + minCountRequired);
+
+        uniquePoints.reserve(uniquePoints.size() + minCountRequired);
 
         state_ = State::Invalid;
-        points_ = std::move(copy);
+        points_ = std::move(uniquePoints);
+        pointsDuplicationFlags_ = std::move(duplicationFlags);
+        hasDuplicatedPoints_ = (pointsSize != points_.size());
         params_.clear();
-        cumulativeLengths_.clear();
-        length_ = {};
+        paramsDuplicated_.clear();
+        lengths_.clear();
+        lengthsRatios_.clear();
+        lengthsRatiosDuplicated_.clear();
+        totalLength_ = {};
         boundingBoxes_.clear();
         totalBoundingBox_.max = {};
         totalBoundingBox_.min = {};
@@ -312,7 +353,10 @@ namespace Cgr
         auto status = parameterize();
         if (status != Status::Success) {
             points_.clear();
+            pointsDuplicationFlags_.clear();
+            hasDuplicatedPoints_ = {};
             params_.clear();
+            paramsDuplicated_.clear();
             return Status::InvalidParam;
         }
 
@@ -324,25 +368,38 @@ namespace Cgr
             !(params_[params_.size() - 2] > params_[1]))
         {
             points_.clear();
+            pointsDuplicationFlags_.clear();
+            hasDuplicatedPoints_ = {};
             params_.clear();
+            paramsDuplicated_.clear();
             return Status::InvalidParam;
         }
 
         status = calculateLength();
         if (status != Status::Success) {
             points_.clear();
+            pointsDuplicationFlags_.clear();
+            hasDuplicatedPoints_ = {};
             params_.clear();
-            cumulativeLengths_.clear();
-            length_ = {};
+            paramsDuplicated_.clear();
+            lengths_.clear();
+            lengthsRatios_.clear();
+            lengthsRatiosDuplicated_.clear();
+            totalLength_ = {};
             return Status::InvalidLength;
         }
 
         status = calculateBoundingBoxes();
         if (status != Status::Success) {
             points_.clear();
+            pointsDuplicationFlags_.clear();
+            hasDuplicatedPoints_ = {};
             params_.clear();
-            cumulativeLengths_.clear();
-            length_ = {};
+            paramsDuplicated_.clear();
+            lengths_.clear();
+            lengthsRatios_.clear();
+            lengthsRatiosDuplicated_.clear();
+            totalLength_ = {};
             boundingBoxes_.clear();
             return Status::InvalidBoundingBox;
         }
@@ -398,11 +455,27 @@ namespace Cgr
             param = (param - startDistance) * invLiveDistance;
         }
 
+        paramsDuplicated_.reserve(pointsDuplicationFlags_.size());
+        auto paramsIter = params_.begin();
+        const auto paramsEnd = params_.end();
+   
+        for (const auto isDuplicated : pointsDuplicationFlags_) {
+            if (!isDuplicated) {
+                ++paramsIter;
+
+                assert(
+                    paramsIter != paramsEnd &&
+                    "paramsIter reached params_ end");
+            }
+
+            paramsDuplicated_.push_back(*paramsIter);
+        }
+
         return Status::Success;
     }
 
     // Computes the arc length of each active segment via numerical integration and builds
-    // a prefix-sum table (cumulativeLengths_) of cumulative arc lengths along the spline.
+    // a prefix-sum table (lengths_) of cumulative arc lengths along the spline.
     CatmullRomSpline::Status CatmullRomSpline::calculateLength()& {
         assert(
             points_.size() >= 4 &&
@@ -413,13 +486,13 @@ namespace Cgr
             "parameterize() must be called before calculateLength()");
 
         assert(
-            cumulativeLengths_.empty() && 
-            "cumulativeLengths_ must be cleared before calculation");
+            lengths_.empty() && 
+            "lengths_ must be cleared before calculation");
 
         const auto numSegments = points_.size() - 3;
 
-        cumulativeLengths_.reserve(numSegments + 1);
-        cumulativeLengths_.push_back(0.0);
+        lengths_.reserve(numSegments + 1);
+        lengths_.push_back(0.0);
 
         for (std::size_t segmentIndex{ 1 }; segmentIndex <= numSegments; ++segmentIndex) {
             const auto segmentLength = integrateSegmentLength(segmentIndex, 1.0);
@@ -431,17 +504,52 @@ namespace Cgr
                 return Status::InvalidCalculation;
             }
 
-            const auto total = cumulativeLengths_.back() + *segmentLength;
+            const auto total = lengths_.back() + *segmentLength;
             if (!std::isfinite(total) ||
-                total <= cumulativeLengths_.back())
+                total <= lengths_.back())
             {
                 return Status::InvalidCalculation;
             }
 
-            cumulativeLengths_.push_back(total);
+            lengths_.push_back(total);
         }
 
-        length_ = cumulativeLengths_.back();
+        totalLength_ = lengths_.back();
+
+        const auto lengthInverse = 1.0 / totalLength_;
+        for (const auto length : lengths_) {
+            lengthsRatios_.push_back(length * lengthInverse);
+        }
+
+        const auto flagsCount = pointsDuplicationFlags_.size();
+
+        lengthsDuplicated_.reserve(flagsCount);
+        auto lengthsIter = lengths_.begin();
+        const auto lengthsEnd = lengths_.end();
+        lengthsDuplicated_.push_back(*lengthsIter);
+
+        lengthsRatiosDuplicated_.reserve(flagsCount);
+        auto ratiosIter = lengthsRatios_.begin();
+        const auto ratiosEnd = lengthsRatios_.end();
+        lengthsRatiosDuplicated_.push_back(*ratiosIter);
+
+        for (const auto isDuplicated : pointsDuplicationFlags_ | std::views::drop(1)) {
+            if (!isDuplicated) {
+                ++lengthsIter;
+                ++ratiosIter;
+
+                assert(
+                    lengthsIter != lengthsEnd &&
+                    "lengthsIter reached lengths_ end");
+
+                assert(
+                    ratiosIter != ratiosEnd &&
+                    "ratiosIter reached lengthsRatios_ end");
+            }
+
+            lengthsDuplicated_.push_back(*lengthsIter);
+            lengthsRatiosDuplicated_.push_back(*ratiosIter);
+        }
 
         return Status::Success;
     }
@@ -1092,7 +1200,7 @@ namespace Cgr
         }
 
         const auto clampedRatio = std::clamp(ratio, 0.0, 1.0);
-        return insertPointAtLength(clampedRatio * length_, point);
+        return insertPointAtLength(clampedRatio * totalLength_, point);
     }
 
     // targetPoint is used to find the closest point on the spline. If the point
@@ -1307,49 +1415,6 @@ namespace Cgr
         return std::unexpected{ Status::InvalidSpline };
     }
 
-    std::expected<std::vector<double>, CatmullRomSpline::Status> 
-        CatmullRomSpline::params() const&
-    {
-        if (state_ == State::Invalid) {
-            return std::unexpected{ Status::InvalidSpline };
-        }
-
-        switch (boundary_) {
-        case Boundary::Opened:
-            return std::vector<double>{ params_.begin() + 1, params_.end() - 1 };
-        case Boundary::Closed:
-            return std::vector<double>{ params_.begin() + 1, params_.end() - 2 };
-        }
-
-        return std::unexpected{ Status::InvalidSpline };
-    }
-
-    std::expected<std::vector<ParamLengthPoint>, CatmullRomSpline::Status>
-        CatmullRomSpline::paramLengthPoints() const& 
-    {
-        if (state_ == State::Invalid) {
-            return std::unexpected{ Status::InvalidSpline };
-        }
-
-        const auto count = pointsCount();
-        if (!count) {
-            return std::unexpected{ Status::InvalidSpline };
-        }
-
-        std::vector<ParamLengthPoint> points;
-        points.reserve(*count);
-
-        for (const auto& [point, param, length] : std::views::zip(
-            points_ | std::views::drop(1) | std::views::take(*count),
-            params_ | std::views::drop(1) | std::views::take(*count),
-            cumulativeLengths_))
-        {
-            points.push_back({ point, param, length });
-        }
-
-        return points;
-    }
-
     std::expected<std::vector<BoundingBox3D>, CatmullRomSpline::Status> 
         CatmullRomSpline::boundingBoxes() const& 
     {
@@ -1431,7 +1496,7 @@ namespace Cgr
         }
 
         const auto clampedRatio = std::clamp(ratio, 0.0, 1.0);
-        return pointIndexByLength(clampedRatio * length_);
+        return pointIndexByLength(clampedRatio * totalLength_);
     }
 
     // targetPoint is used to find the closest point on the spline. Returns the index (starting from 0)
@@ -1725,7 +1790,7 @@ namespace Cgr
             return points_[1];
         }
 
-        if (length >= length_) {
+        if (length >= totalLength_) {
             return points_[points_.size() - 2];
         }
 
@@ -1747,7 +1812,7 @@ namespace Cgr
         }
 
         const auto clampedRatio = std::clamp(ratio, 0.0, 1.0);
-        return pointByLength(clampedRatio * length_);
+        return pointByLength(clampedRatio * totalLength_);
     }
 
     // targetPoint is used to find the closest point on the spline. Returns that closest point
@@ -1826,20 +1891,20 @@ namespace Cgr
         }
 
         const auto lastSegmentIndex = points_.size() - 4;
-        const auto clampedLength = std::clamp(length, 0.0, length_);
+        const auto clampedLength = std::clamp(length, 0.0, totalLength_);
 
         if (clampedLength <= 0.0) {
             return std::size_t{ 0 };
         }
 
-        if (clampedLength >= length_) {
+        if (clampedLength >= totalLength_) {
             return lastSegmentIndex;
         }
 
-        const auto iter = std::ranges::upper_bound(cumulativeLengths_, clampedLength);
+        const auto iter = std::ranges::upper_bound(lengths_, clampedLength);
 
         const auto index = static_cast<std::size_t>(
-            std::distance(cumulativeLengths_.begin(), iter) - 1);
+            std::distance(lengths_.begin(), iter) - 1);
 
         return std::min(index, lastSegmentIndex);
     }
@@ -1854,7 +1919,7 @@ namespace Cgr
         }
 
         const auto clampedRatio = std::clamp(ratio, 0.0, 1.0);
-        return segmentIndexByLength(clampedRatio * length_);
+        return segmentIndexByLength(clampedRatio * totalLength_);
     }
 
     // targetPoint is used to find the closest point on the spline. Returns the index (starting from 0)
@@ -1904,27 +1969,27 @@ namespace Cgr
             return std::unexpected{ Status::InvalidArg };
         }
 
-        const auto clampedLength = std::clamp(length, 0.0, length_);
+        const auto clampedLength = std::clamp(length, 0.0, totalLength_);
 
         if (clampedLength <= 0.0) {
             return 0.0;
         }
 
-        if (clampedLength >= length_) {
+        if (clampedLength >= totalLength_) {
             return 1.0;
         }
 
-        const auto iter = std::ranges::upper_bound(cumulativeLengths_, clampedLength);
-        assert(iter != cumulativeLengths_.begin() && iter != cumulativeLengths_.end());
+        const auto iter = std::ranges::upper_bound(lengths_, clampedLength);
+        assert(iter != lengths_.begin() && iter != lengths_.end());
 
         const auto lengthsIndex = static_cast<std::size_t>(
-            std::distance(cumulativeLengths_.begin(), iter) - 1);
+            std::distance(lengths_.begin(), iter) - 1);
 
         const auto segmentIndex = lengthsIndex + 1;
-        const auto targetSegmentLength = clampedLength - cumulativeLengths_[lengthsIndex];
+        const auto targetSegmentLength = clampedLength - lengths_[lengthsIndex];
 
         const auto totalSegmentLength =
-            cumulativeLengths_[lengthsIndex + 1] - cumulativeLengths_[lengthsIndex];
+            lengths_[lengthsIndex + 1] - lengths_[lengthsIndex];
 
         if (!std::isfinite(targetSegmentLength) ||
             !std::isfinite(totalSegmentLength) ||
@@ -2033,7 +2098,7 @@ namespace Cgr
         }
 
         const auto clampedRatio = std::clamp(ratio, 0.0, 1.0);
-        return parameterByLength(clampedRatio * length_);
+        return parameterByLength(clampedRatio * totalLength_);
     }
 
     // targetPoint must be a finite 3D point and is used to find the closest point on the spline.
@@ -2234,14 +2299,122 @@ namespace Cgr
         return std::make_pair(refinedGlobalT, *refinedDistance);
     }
 
-    std::expected<double, CatmullRomSpline::Status> 
-        CatmullRomSpline::length() const& noexcept 
+    std::expected<std::vector<double>, CatmullRomSpline::Status>
+        CatmullRomSpline::params(const Duplication duplication) const&
     {
         if (state_ == State::Invalid) {
             return std::unexpected{ Status::InvalidSpline };
         }
 
-        return length_;
+        if (duplication == Duplication::Allow) {
+            return paramsDuplicated_;
+        }
+
+        switch (boundary_) {
+        case Boundary::Opened:
+            return std::vector<double>{ params_.begin() + 1, params_.end() - 1 };
+        case Boundary::Closed:
+            return std::vector<double>{ params_.begin() + 1, params_.end() - 2 };
+        }
+
+        return std::unexpected{ Status::InvalidSpline };
+    }
+
+    std::expected<std::vector<double>, CatmullRomSpline::Status> CatmullRomSpline::lengths(
+        const Duplication duplication) const& noexcept
+    {
+        if (state_ == State::Invalid) {
+            return std::unexpected{ Status::InvalidSpline };
+        }
+
+        switch (duplication) {
+        case Duplication::Allow:
+            return lengthsDuplicated_;
+        case Duplication::Disallow:
+            return lengths_;
+        }
+
+        return std::unexpected{ Status::InvalidSpline };
+    }
+
+    std::expected<std::vector<double>, CatmullRomSpline::Status>
+        CatmullRomSpline::lengthsRatios(const Duplication duplication) const&
+    {
+        if (state_ == State::Invalid) {
+            return std::unexpected{ Status::InvalidSpline };
+        }
+
+        switch (duplication) {
+        case Duplication::Allow:
+            return lengthsRatiosDuplicated_;
+        case Duplication::Disallow:
+            return lengthsRatios_;
+        }
+
+        return std::unexpected{ Status::InvalidSpline };
+    }
+
+    std::expected<std::vector<ParamLengthRatio>, CatmullRomSpline::Status>
+        CatmullRomSpline::paramsLengthsRatios(const Duplication duplication) const&
+    {
+        if (state_ == State::Invalid) {
+            return std::unexpected{ Status::InvalidSpline };
+        }
+
+        switch (duplication) {
+        case Duplication::Allow:
+        {
+            const auto count = pointsDuplicationFlags_.size();
+            std::vector<ParamLengthRatio> result;
+            result.reserve(count);
+
+            for (const auto& [param, length, ratio] : std::views::zip(
+                paramsDuplicated_,
+                lengthsDuplicated_,
+                lengthsRatiosDuplicated_))
+            {
+                result.push_back({ param, length, ratio });
+            }
+
+            return result;
+        }
+        break;
+        case Duplication::Disallow:
+        {
+            const auto count = pointsCount();
+            if (!count) {
+                return std::unexpected{ Status::InvalidSpline };
+            }
+
+            std::vector<ParamLengthRatio> result;
+            result.reserve(*count);
+
+            for (const auto& [param, length, ratio] : std::views::zip(
+                params_ | std::views::drop(1) | std::views::take(*count),
+                lengths_,
+                lengthsRatios_))
+            {
+                result.push_back({ param, length, ratio });
+            }
+
+            return result;
+        }
+        break;
+        default:
+            return std::unexpected{ Status::InvalidSpline };
+        }
+
+        return std::unexpected{ Status::InvalidSpline };
+    }
+
+    std::expected<double, CatmullRomSpline::Status>
+        CatmullRomSpline::length() const& noexcept
+    {
+        if (state_ == State::Invalid) {
+            return std::unexpected{ Status::InvalidSpline };
+        }
+
+        return totalLength_;
     }
 
     // pointIndex starts from 0 and is assumed to be in the valid point range. A value out of
@@ -2257,7 +2430,7 @@ namespace Cgr
 
         const auto clampedIndex = std::clamp(pointIndex, std::size_t{ 0 }, *count - 1);
 
-        return cumulativeLengths_[clampedIndex];
+        return lengths_[clampedIndex];
     }
 
     // tParam is assumed to be in the range 0.0 - 1.0. A value out of that range will be clamped to
@@ -2280,7 +2453,7 @@ namespace Cgr
         }
 
         if (clampedT == 1.0) {
-            return length_;
+            return totalLength_;
         }
 
         const auto segmentIndex = segmentIndexByParameter(clampedT);
@@ -2292,8 +2465,8 @@ namespace Cgr
 
         const auto lengthsIndex = *segmentIndex;
         assert(
-            lengthsIndex < cumulativeLengths_.size() &&
-            "lengthsIndex is out of cumulativeLengths_ bounds");
+            lengthsIndex < lengths_.size() &&
+            "lengthsIndex is out of lengths_ bounds");
 
         const auto t1 = params_[internalSegmentIndex];
         const auto t2 = params_[internalSegmentIndex + 1];
@@ -2314,12 +2487,12 @@ namespace Cgr
             return std::unexpected{ Status::InvalidCalculation };
         }
 
-        const auto totalAccumulatedLength = cumulativeLengths_[lengthsIndex] + *partialLength;
+        const auto totalAccumulatedLength = lengths_[lengthsIndex] + *partialLength;
         if (!std::isfinite(totalAccumulatedLength)) {
             return std::unexpected{ Status::InvalidCalculation };
         }
 
-        return std::clamp(totalAccumulatedLength, 0.0, length_);
+        return std::clamp(totalAccumulatedLength, 0.0, totalLength_);
     }
 
     // ratio is assumed to be in the range 0.0 - 1.0. A value out of that range will be clamped to
@@ -2336,7 +2509,7 @@ namespace Cgr
         }
 
         const auto clampedRatio = std::clamp(ratio, 0.0, 1.0);
-        const auto length = clampedRatio * length_;
+        const auto length = clampedRatio * totalLength_;
 
         if (!std::isfinite(length)) {
             return std::unexpected{ Status::InvalidCalculation };
@@ -2359,12 +2532,12 @@ namespace Cgr
             return std::unexpected{ Status::InvalidArg };
         }
 
-        if (length_ <= 0.0) {
+        if (totalLength_ <= 0.0) {
             return std::unexpected{ Status::InvalidSpline };
         }
 
-        const auto clampedLength = std::clamp(length, 0.0, length_);
-        const auto ratio = clampedLength / length_;
+        const auto clampedLength = std::clamp(length, 0.0, totalLength_);
+        const auto ratio = clampedLength / totalLength_;
 
         if (!std::isfinite(ratio)) {
             return std::unexpected{ Status::InvalidCalculation };
@@ -2473,7 +2646,7 @@ namespace Cgr
         }
 
         const auto clampedRatio = std::clamp(ratio, 0.0, 1.0);
-        return tangentByLength(clampedRatio * length_, normalized);
+        return tangentByLength(clampedRatio * totalLength_, normalized);
     }
 
     // targetPoint must be a finite 3D point and is used to find the closest point on the spline.
@@ -2595,7 +2768,7 @@ namespace Cgr
         }
 
         const auto clampedRatio = std::clamp(ratio, 0.0, 1.0);
-        return normalByLength(clampedRatio * length_, normalized);
+        return normalByLength(clampedRatio * totalLength_, normalized);
     }
 
     // targetPoint must be a finite 3D point and is used to find the closest point on the spline.
@@ -2720,7 +2893,7 @@ namespace Cgr
         }
 
         const auto clampedRatio = std::clamp(ratio, 0.0, 1.0);
-        return curvatureByLength(clampedRatio * length_);
+        return curvatureByLength(clampedRatio * totalLength_);
     }
 
     // targetPoint must be a finite 3D point and is used to find the closest point on the spline.
@@ -2842,7 +3015,7 @@ namespace Cgr
         }
 
         const auto clampedRatio = std::clamp(ratio, 0.0, 1.0);
-        return basisByLength(clampedRatio * length_, system);
+        return basisByLength(clampedRatio * totalLength_, system);
     }
 
     // targetPoint must be a finite 3D point and is used to find the closest point on the spline.
@@ -3178,5 +3351,15 @@ namespace Cgr
 
     CatmullRomSpline::State CatmullRomSpline::state() const& noexcept {
         return state_;
+    }
+
+    std::expected<bool, CatmullRomSpline::Status> 
+        CatmullRomSpline::hasDuplicatedPoints() const& noexcept
+    {
+        if (state_ == State::Invalid) {
+            return std::unexpected{ Status::InvalidSpline };
+        }
+
+        return hasDuplicatedPoints_;
     }
 }
