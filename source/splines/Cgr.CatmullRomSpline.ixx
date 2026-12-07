@@ -13,6 +13,7 @@ export namespace Cgr
 
     class CatmullRomSpline {
     public:
+        enum class Extrapolation { Auto, Manual };
         enum class Boundary { Opened, Closed };
         enum class State { Valid, Invalid };
         enum class [[nodiscard]]  Status { Success, InvalidParam, InvalidLength,
@@ -20,7 +21,8 @@ export namespace Cgr
     public:
         Status setPoints(
             ForwardedAs<std::vector<Point3D>> auto&& points,
-            const Boundary boundary = Boundary::Opened)&;
+            const Boundary boundary = Boundary::Opened,
+            const Extrapolation extrapolation = Extrapolation::Auto)&;
 
         Status pushPointFront(const Point3D& point)&;
         Status pushPointBack(const Point3D& point)&;
@@ -179,6 +181,7 @@ export namespace Cgr
         State state() const& noexcept;
         std::expected<bool, Status> hasDuplicatedPoints() const& noexcept;
     private:
+        Status extrapolate(const Boundary boundary, const Extrapolation extrapolation)&;
         Status parameterize()&;
         Status calculateLength()&;
 
@@ -226,6 +229,7 @@ export namespace Cgr
             const std::size_t iterations) const&;
     private:
         Boundary boundary_{ Boundary::Opened };
+        Extrapolation extrapolation_{ Extrapolation::Auto };
         std::vector<Point3D> points_;
         std::vector<bool> pointsDuplicationFlags_;
         bool hasDuplicatedPoints_{};;
@@ -253,41 +257,75 @@ namespace Cgr
     // for the first point, the second point as an extrapolated point for the last point,
     // and the first point as an additional point to make the spline closed.
     CatmullRomSpline::Status CatmullRomSpline::setPoints(
-        ForwardedAs<std::vector<Point3D>> auto&& points, 
-        const Boundary boundary)&
+        ForwardedAs<std::vector<Point3D>> auto&& points,
+        const Boundary boundary,
+        const Extrapolation extrapolation)&
     {
         if (boundary != Boundary::Opened && boundary != Boundary::Closed) {
             return Status::InvalidArg;
         }
 
-        const auto minCountRequired = (boundary == Boundary::Opened ? 2 : 3);
+        if (extrapolation != Extrapolation::Auto && extrapolation != Extrapolation::Manual) {
+            return Status::InvalidArg;
+        }
+
         const auto pointsSize = points.size();
+
+        const auto minCountRequired = 
+            (boundary == Boundary::Opened 
+                ? std::size_t{ 2 } 
+                : std::size_t{ 3 })
+            + 
+            (extrapolation == Extrapolation::Auto 
+                ? std::size_t{ 0 } 
+                : (boundary == Boundary::Opened 
+                    ? std::size_t{ 2 } 
+                    : std::size_t{ 3 }));
 
         if (pointsSize < minCountRequired) {
             return Status::InvalidArg;
         }
 
-        if (!points.front().isFinite()) {
-            return Status::InvalidArg;
+        for (const auto& point : points) {
+            if (!point.isFinite()) {
+                return Status::InvalidArg;
+            }
         }
 
+        if (extrapolation == Extrapolation::Manual) {
+            const auto& firstPoint = points.front();
+            const auto& secondPoint = points[1];
+            const auto& penultimatePoint = points[points.size() - 2];
+            const auto& lastPoint = points.back();
+
+            if (firstPoint == secondPoint ||
+                penultimatePoint == lastPoint)
+            {
+                return Status::InvalidArg;
+            }
+        }
+
+        const auto actualPoints = 
+            (extrapolation == Extrapolation::Auto)
+            ? points | std::views::drop(0) | std::views::take(points.size())
+            : (boundary == Boundary::Opened)
+                ? points | std::views::drop(1) | std::views::take(points.size() - 2)
+                : points | std::views::drop(1) | std::views::take(points.size() - 3);
+
+
         std::vector<bool> duplicationFlags;
-        duplicationFlags.reserve(pointsSize);
+        const auto end = actualPoints.end();
+
+        duplicationFlags.reserve(actualPoints.size());
         duplicationFlags.push_back(false);
 
-        const auto end = points.end();
-
-        for (auto prev = points.begin(), curr = std::next(prev); curr != end; ++prev, ++curr) {
+        for (auto prev = actualPoints.begin(), curr = std::next(prev); curr != end; ++prev, ++curr) {
             if (!curr->isFinite()) {
                 return Status::InvalidArg;
             }
 
             duplicationFlags.push_back(*curr == *prev);
         }
-
-        assert(
-            !duplicationFlags.front() &&
-            "First flag cannot be '+' (duplicate)");
 
         auto uniquePoints = std::forward<decltype(points)>(points);
 
@@ -305,7 +343,6 @@ namespace Cgr
             return Status::InvalidArg;
         }
 
-
         uniquePoints.reserve(uniquePoints.size() + minCountRequired);
 
         state_ = State::Invalid;
@@ -315,12 +352,87 @@ namespace Cgr
         params_.clear();
         paramsDuplicated_.clear();
         lengths_.clear();
+        lengthsDuplicated_.clear();
         lengthsRatios_.clear();
         lengthsRatiosDuplicated_.clear();
         totalLength_ = {};
         boundingBoxes_.clear();
         totalBoundingBox_.max = {};
         totalBoundingBox_.min = {};
+
+        auto status = extrapolate(boundary, extrapolation);
+        if (status != Status::Success) {
+            points_.clear();
+            return Status::InvalidParam;
+        }
+
+        status = parameterize();
+        if (status != Status::Success) {
+            points_.clear();
+            pointsDuplicationFlags_.clear();
+            params_.clear();
+            paramsDuplicated_.clear();
+            return Status::InvalidParam;
+        }
+
+        const auto strictlyIncreasing = std::ranges::adjacent_find(
+            params_,
+            std::greater_equal<>{}) == params_.end();
+
+        if (!strictlyIncreasing ||
+            !(params_[params_.size() - 2] > params_[1]))
+        {
+            points_.clear();
+            pointsDuplicationFlags_.clear();
+            params_.clear();
+            paramsDuplicated_.clear();
+            return Status::InvalidParam;
+        }
+
+        status = calculateLength();
+        if (status != Status::Success) {
+            points_.clear();
+            pointsDuplicationFlags_.clear();
+            params_.clear();
+            paramsDuplicated_.clear();
+            lengths_.clear();
+            lengthsDuplicated_.clear();
+            lengthsRatios_.clear();
+            lengthsRatiosDuplicated_.clear();
+            totalLength_ = {};
+            return Status::InvalidLength;
+        }
+
+        status = calculateBoundingBoxes();
+        if (status != Status::Success) {
+            points_.clear();
+            pointsDuplicationFlags_.clear();
+            params_.clear();
+            paramsDuplicated_.clear();
+            lengths_.clear();
+            lengthsDuplicated_.clear();
+            lengthsRatios_.clear();
+            lengthsRatiosDuplicated_.clear();
+            totalLength_ = {};
+            boundingBoxes_.clear();
+            return Status::InvalidBoundingBox;
+        }
+
+        calculateTotalBoundingBox();
+
+        boundary_ = boundary;
+        extrapolation_ = extrapolation;
+        state_ = State::Valid;
+        return Status::Success;
+    }
+
+    CatmullRomSpline::Status CatmullRomSpline::extrapolate(
+        const Boundary boundary,
+        const Extrapolation extrapolation)& 
+    {
+        if (extrapolation == Extrapolation::Manual) {
+            return Status::Success;
+        }
 
         const auto& firstPoint = points_.front();
         const auto& secondPoint = points_[1];
@@ -344,70 +456,12 @@ namespace Cgr
             const auto firstControl = lastPoint;
             const auto penultimateControl = firstPoint;
             const auto lastControl = secondPoint;
-            
+
             points_.insert(points_.begin(), firstControl);
             points_.push_back(penultimateControl);
             points_.push_back(lastControl);
         }
 
-        auto status = parameterize();
-        if (status != Status::Success) {
-            points_.clear();
-            pointsDuplicationFlags_.clear();
-            hasDuplicatedPoints_ = {};
-            params_.clear();
-            paramsDuplicated_.clear();
-            return Status::InvalidParam;
-        }
-
-        const auto strictlyIncreasing = std::ranges::adjacent_find(
-            params_,
-            std::greater_equal<>{}) == params_.end();
-
-        if (!strictlyIncreasing ||
-            !(params_[params_.size() - 2] > params_[1]))
-        {
-            points_.clear();
-            pointsDuplicationFlags_.clear();
-            hasDuplicatedPoints_ = {};
-            params_.clear();
-            paramsDuplicated_.clear();
-            return Status::InvalidParam;
-        }
-
-        status = calculateLength();
-        if (status != Status::Success) {
-            points_.clear();
-            pointsDuplicationFlags_.clear();
-            hasDuplicatedPoints_ = {};
-            params_.clear();
-            paramsDuplicated_.clear();
-            lengths_.clear();
-            lengthsRatios_.clear();
-            lengthsRatiosDuplicated_.clear();
-            totalLength_ = {};
-            return Status::InvalidLength;
-        }
-
-        status = calculateBoundingBoxes();
-        if (status != Status::Success) {
-            points_.clear();
-            pointsDuplicationFlags_.clear();
-            hasDuplicatedPoints_ = {};
-            params_.clear();
-            paramsDuplicated_.clear();
-            lengths_.clear();
-            lengthsRatios_.clear();
-            lengthsRatiosDuplicated_.clear();
-            totalLength_ = {};
-            boundingBoxes_.clear();
-            return Status::InvalidBoundingBox;
-        }
-
-        calculateTotalBoundingBox();
-
-        boundary_ = boundary;
-        state_ = State::Valid;
         return Status::Success;
     }
 
@@ -1043,7 +1097,7 @@ namespace Cgr
         copy.push_back(point);
         copy.append_range(*currentPoints);
 
-        return setPoints(std::move(copy), boundary_);
+        return setPoints(std::move(copy), boundary_, extrapolation_);
     }
 
     CatmullRomSpline::Status CatmullRomSpline::pushPointBack(const Point3D& point)& {
@@ -1063,7 +1117,7 @@ namespace Cgr
         auto copy = std::move(*currentPoints);
         copy.push_back(point);
 
-        return setPoints(std::move(copy), boundary_);
+        return setPoints(std::move(copy), boundary_, extrapolation_);
     }
 
     // Point index starts from 0.
@@ -1090,7 +1144,7 @@ namespace Cgr
         auto copy = std::move(*currentPoints);
         copy.insert(copy.begin() + static_cast<std::ptrdiff_t>(clampedIndex), point);
 
-        return setPoints(std::move(copy), boundary_);
+        return setPoints(std::move(copy), boundary_, extrapolation_);
     }
 
     // Point index starts from 0.
@@ -1117,7 +1171,7 @@ namespace Cgr
         auto copy = std::move(*currentPoints);
         copy.insert(copy.begin() + static_cast<std::ptrdiff_t>(clampedIndex + 1), point);
 
-        return setPoints(std::move(copy), boundary_);
+        return setPoints(std::move(copy), boundary_, extrapolation_);
     }
 
     // tParam is assumed to be in the range 0.0 - 1.0. A value out of that range will be 
@@ -1166,7 +1220,7 @@ namespace Cgr
         auto copy = std::move(*currentPoints);
         copy.insert(copy.begin() + static_cast<std::ptrdiff_t>(*segmentIndex + 1), targetPoint);
 
-        return setPoints(std::move(copy), boundary_);
+        return setPoints(std::move(copy), boundary_, extrapolation_);
     }
 
     // length is assumed to be in the range >= 0.0 (up to total spline length). 
@@ -1265,7 +1319,7 @@ namespace Cgr
         auto copy = std::move(*currentPoints);
         copy.insert(copy.begin() + static_cast<std::ptrdiff_t>(internalSegmentIndex), targetPoint);
 
-        return setPoints(std::move(copy), boundary_);
+        return setPoints(std::move(copy), boundary_, extrapolation_);
     }
 
     // pointIndex starts from 0 and is assumed to be in the valid point range. A value out of
@@ -1294,7 +1348,7 @@ namespace Cgr
         auto copy = std::move(*currentPoints);
         copy[clampedIndex] = point;
 
-        return setPoints(std::move(copy), boundary_);
+        return setPoints(std::move(copy), boundary_, extrapolation_);
     }
 
     // pointIndex starts from 0 and is assumed to be in the valid point range. A value out of
@@ -1316,7 +1370,7 @@ namespace Cgr
         auto copy = std::move(*currentPoints);
         copy.erase(copy.begin() + static_cast<std::ptrdiff_t>(clampedIndex));
 
-        return setPoints(std::move(copy), boundary_);
+        return setPoints(std::move(copy), boundary_, extrapolation_);
     }
 
     CatmullRomSpline::Status CatmullRomSpline::reverse()& {
@@ -1328,7 +1382,7 @@ namespace Cgr
         auto copy = std::move(*currentPoints);
         std::ranges::reverse(copy);
 
-        return setPoints(std::move(copy), boundary_);
+        return setPoints(std::move(copy), boundary_, extrapolation_);
     }
 
     std::expected<CatmullRomSpline::Boundary, CatmullRomSpline::Status> 
@@ -1359,7 +1413,7 @@ namespace Cgr
             return currentPoints.error();
         }
 
-        return setPoints(std::move(*currentPoints), boundary);
+        return setPoints(std::move(*currentPoints), boundary, extrapolation_);
     }
 
     std::expected<std::size_t, CatmullRomSpline::Status> 
