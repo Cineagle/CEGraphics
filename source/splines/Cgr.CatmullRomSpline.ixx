@@ -15,7 +15,7 @@ export namespace Cgr
     public:
         enum class Extrapolation { Auto, Manual };
         enum class Boundary { Opened, Closed };
-        enum class State { Valid, Invalid };
+        enum class State { Valid, Invalid, Degenerate };
         enum class [[nodiscard]]  Status { Success, InvalidParam, InvalidLength,
             InvalidBoundingBox, InvalidArg, InvalidSpline, InvalidCalculation, Error };
     public:
@@ -29,11 +29,26 @@ export namespace Cgr
 
         Status insertPointBeforePointIndex(const std::size_t pointIndex, const Point3D& point)&;
         Status insertPointAfterPointIndex(const std::size_t pointIndex, const Point3D& point)&;
-        Status insertPointAtParameter(const double tParam, const std::optional<Point3D>& point)&;
-        Status insertPointAtLength(const double length, const std::optional<Point3D>& point)&;
-        Status insertPointAtLengthRatio(const double ratio, const std::optional<Point3D>& point)&;
-        Status insertPointAtClosestPoint(const Point3D& targetPoint, const std::optional<Point3D>& point)&;
-        Status insertPointAtSegmentIndex(const std::size_t segmentIndex, const std::optional<Point3D>& point)&;
+
+        Status insertPointAtParameter(
+            const double tParam,
+            const std::optional<Point3D>& point = std::nullopt)&;
+
+        Status insertPointAtLength(
+            const double length,
+            const std::optional<Point3D>& point = std::nullopt)&;
+
+        Status insertPointAtLengthRatio(
+            const double ratio,
+            const std::optional<Point3D>& point = std::nullopt)&;
+
+        Status insertPointAtClosestPoint(
+            const Point3D& targetPoint,
+            const std::optional<Point3D>& point = std::nullopt)&;
+
+        Status insertPointAtSegmentIndex(
+            const std::size_t segmentIndex,
+            const std::optional<Point3D>& point = std::nullopt)&;
 
         Status replacePoint(const std::size_t pointIndex, const Point3D& point)&;
         Status removePoint(const std::size_t pointIndex)&;
@@ -43,9 +58,14 @@ export namespace Cgr
         std::expected<Boundary, Status> boundary() const& noexcept;
         Status setBoundary(const Boundary boundary)&;
 
-        std::expected<std::size_t, Status> pointsCount() const& noexcept;
-        std::expected<std::vector<Point3D>, Status> points() const&;
-        std::expected<std::span<const Point3D>, Status> pointsView() const& noexcept;
+        std::expected<std::size_t, Status> pointsCount(
+            const Duplication duplication = Duplication::Disallow) const& noexcept;
+
+        std::expected<std::vector<Point3D>, Status> points(
+            const Duplication duplication = Duplication::Disallow) const&;
+
+        std::expected<std::span<const Point3D>, Status> pointsView(
+            const Duplication duplication = Duplication::Disallow) const& noexcept;
 
         std::expected<std::vector<BoundingBox3D>, Status> boundingBoxes() const&;
         std::expected<BoundingBox3D, Status> totalBoundingBox() const& noexcept;
@@ -62,7 +82,10 @@ export namespace Cgr
             const double tolerance,
             const std::optional<CameraLodSettings>& cameraLod = std::nullopt) const&;
 
-        std::expected<Point3D, Status> pointByPointIndex(const std::size_t pointIndex) const&;
+        std::expected<Point3D, Status> pointByPointIndex(
+            const std::size_t pointIndex,
+            const Duplication duplication = Duplication::Disallow) const&;
+
         std::expected<Point3D, Status> pointByParameter(const double tParam) const&;
         std::expected<Point3D, Status> pointByLength(const double length) const&;
         std::expected<Point3D, Status> pointByLengthRatio(const double ratio) const&;
@@ -75,7 +98,10 @@ export namespace Cgr
         std::expected<std::size_t, Status> segmentIndexByLengthRatio(const double ratio) const&;
         std::expected<std::size_t, Status> segmentIndexByClosestPoint(const Point3D& targetPoint) const&;
 
-        std::expected<double, Status> parameterByPointIndex(const std::size_t pointIndex) const&;
+        std::expected<double, Status> parameterByPointIndex(
+            const std::size_t pointIndex,
+            const Duplication duplication = Duplication::Disallow) const&;
+
         std::expected<double, Status> parameterByLength(const double length) const&;
         std::expected<double, Status> parameterByLengthRatio(const double ratio) const&;
         std::expected<double, Status> parameterByClosestPoint(const Point3D& targetPoint) const&;
@@ -84,7 +110,7 @@ export namespace Cgr
             const Duplication duplication = Duplication::Disallow) const&;
 
         std::expected<std::vector<double>, Status> lengths(
-            const Duplication duplication = Duplication::Disallow) const& noexcept;
+            const Duplication duplication = Duplication::Disallow) const&;
 
         std::expected<std::vector<double>, Status> lengthsRatios(
             const Duplication duplication = Duplication::Disallow) const&;
@@ -94,7 +120,10 @@ export namespace Cgr
         
         std::expected<double, Status> length() const& noexcept;
 
-        std::expected<double, Status> lengthByPointIndex(const std::size_t pointIndex) const&;
+        std::expected<double, Status> lengthByPointIndex(
+            const std::size_t pointIndex,
+            const Duplication duplication = Duplication::Disallow) const&;
+
         std::expected<double, Status> lengthByParameter(const double tParam) const&;
         std::expected<double, Status> lengthByLengthRatio(const double ratio) const&;
         std::expected<double, Status> lengthRatioByLength(const double length) const&;
@@ -102,7 +131,8 @@ export namespace Cgr
  
         std::expected<Vector3D, Status> tangentByPointIndex(
             const std::size_t pointIndex,
-            const bool normalized = true) const&;
+            const bool normalized = true,
+            const Duplication duplication = Duplication::Disallow) const&;
 
         std::expected<Vector3D, Status> tangentByParameter(
             const double tParam,
@@ -122,7 +152,8 @@ export namespace Cgr
 
         std::expected<Vector3D, Status> normalByPointIndex(
             const std::size_t pointIndex,
-            const bool normalized = true) const&;
+            const bool normalized = true,
+            const Duplication duplication = Duplication::Disallow) const&;
 
         std::expected<Vector3D, Status> normalByParameter(
             const double tParam,
@@ -140,7 +171,10 @@ export namespace Cgr
             const Point3D& targetPoint,
             const bool normalized = true) const&;
 
-        std::expected<double, Status> curvatureByPointIndex(const std::size_t pointIndex) const&;
+        std::expected<double, Status> curvatureByPointIndex(
+            const std::size_t pointIndex,
+            const Duplication duplication = Duplication::Disallow) const&;
+
         std::expected<double, Status> curvatureByParameter(const double tParam) const&;
         std::expected<double, Status> curvatureByLength(const double length) const&;
         std::expected<double, Status> curvatureByLengthRatio(const double ratio) const&;
@@ -148,7 +182,8 @@ export namespace Cgr
 
         std::expected<TangentBasis, Status> basisByPointIndex(
             const std::size_t pointIndex,
-            const CoordinateSystem system = CoordinateSystem::LeftHanded) const&;
+            const CoordinateSystem system = CoordinateSystem::LeftHanded,
+            const Duplication duplication = Duplication::Disallow) const&;
 
         std::expected<TangentBasis, Status> basisByParameter(
             const double tParam,
@@ -230,9 +265,10 @@ export namespace Cgr
     private:
         Boundary boundary_{ Boundary::Opened };
         Extrapolation extrapolation_{ Extrapolation::Auto };
+        std::vector<Point3D> rawPoints_;
         std::vector<Point3D> points_;
         std::vector<bool> pointsDuplicationFlags_;
-        bool hasDuplicatedPoints_{};;
+        bool hasDuplicatedPoints_{};
         std::vector<double> params_;
         std::vector<double> paramsDuplicated_;
         std::vector<double> lengths_;
@@ -248,14 +284,29 @@ export namespace Cgr
 
 namespace Cgr
 {
-    // For the Opened type the class requires passing at least 2 points, for Closed at 
-    // least 3 points. 
-    // For the Opened type the method will extrapolate the first and last points; 
-    // these extrapolated points are needed only for the correct work of
-    // the interpolation algorithm. 
-    // For the Closed type the method will use the last point as an extrapolated point 
-    // for the first point, the second point as an extrapolated point for the last point,
-    // and the first point as an additional point to make the spline closed.
+    // Sets the control points and builds the centripetal Catmull-Rom spline.
+    //
+    // Minimum input point requirements:
+    // - Opened + Auto: at least 2 actual points.
+    // - Opened + Manual: at least 4 points (first and last act as guide/control points,
+    //   while the inner points define the actual spline path).
+    // - Closed (Auto or Manual): at least 3 actual points (extrapolation mode is ignored;
+    //   the spline is always closed automatically).
+    //
+    // Extrapolation & boundary handling:
+    // - Opened + Auto: automatically extrapolates virtual guide points at both ends
+    //   by reflecting the edge segments.
+    // - Opened + Manual: uses the provided first and last points as guides. If a guide
+    //   coincides with its adjacent actual point, it falls back to automatic reflection
+    //   for that end to prevent zero-length chord division.
+    // - Closed: automatically wraps the contour by prepending the last unique point and
+    //   appending the first two unique points as closing and guide points.
+    //
+    // Deduplication & degenerate state:
+    // - Consecutive duplicate actual points are collapsed internally while preserving
+    //   parameter and arc-length mappings for all input indices.
+    // - If all actual points collapse into a single unique point, the spline enters
+    //   the State::Degenerate state (zero length, evaluating to that single point).
     CatmullRomSpline::Status CatmullRomSpline::setPoints(
         ForwardedAs<std::vector<Point3D>> auto&& points,
         const Boundary boundary,
@@ -272,15 +323,11 @@ namespace Cgr
         const auto pointsSize = points.size();
 
         const auto minCountRequired = 
-            (boundary == Boundary::Opened 
-                ? std::size_t{ 2 } 
-                : std::size_t{ 3 })
-            + 
-            (extrapolation == Extrapolation::Auto 
-                ? std::size_t{ 0 } 
-                : (boundary == Boundary::Opened 
-                    ? std::size_t{ 2 } 
-                    : std::size_t{ 3 }));
+            boundary == Boundary::Closed 
+                ? std::size_t{ 3 } 
+                : extrapolation == Extrapolation::Auto
+                    ? std::size_t{ 2 }
+                    : std::size_t{ 4 };
 
         if (pointsSize < minCountRequired) {
             return Status::InvalidArg;
@@ -292,63 +339,50 @@ namespace Cgr
             }
         }
 
-        if (extrapolation == Extrapolation::Manual) {
-            const auto& firstPoint = points.front();
-            const auto& secondPoint = points[1];
-            const auto& penultimatePoint = points[points.size() - 2];
-            const auto& lastPoint = points.back();
+        std::vector<Point3D> newRawPoints = std::forward<decltype(points)>(points);
 
-            if (firstPoint == secondPoint ||
-                penultimatePoint == lastPoint)
-            {
-                return Status::InvalidArg;
-            }
-        }
+        const auto actualView =
+            (boundary == Boundary::Closed || extrapolation == Extrapolation::Auto)
+                ? (newRawPoints | std::views::drop(0) | std::views::take(pointsSize))
+                : (newRawPoints | std::views::drop(1) | std::views::take(pointsSize - 2));
 
-        const auto actualPoints = 
-            (extrapolation == Extrapolation::Auto)
-            ? points | std::views::drop(0) | std::views::take(points.size())
-            : (boundary == Boundary::Opened)
-                ? points | std::views::drop(1) | std::views::take(points.size() - 2)
-                : points | std::views::drop(1) | std::views::take(points.size() - 3);
-
+        const auto actualViewSize = actualView.size();
 
         std::vector<bool> duplicationFlags;
-        const auto end = actualPoints.end();
+        duplicationFlags.reserve(actualViewSize);
 
-        duplicationFlags.reserve(actualPoints.size());
-        duplicationFlags.push_back(false);
+        std::vector<Point3D> uniqueActualPoints;
+        uniqueActualPoints.reserve(actualViewSize);
 
-        for (auto prev = actualPoints.begin(), curr = std::next(prev); curr != end; ++prev, ++curr) {
-            if (!curr->isFinite()) {
-                return Status::InvalidArg;
+        for (const auto& point : actualView) {
+            if (uniqueActualPoints.empty() || point != uniqueActualPoints.back()) {
+                uniqueActualPoints.push_back(point);
+                duplicationFlags.push_back(false);
             }
-
-            duplicationFlags.push_back(*curr == *prev);
+            else {
+                duplicationFlags.push_back(true);
+            }
         }
-
-        auto uniquePoints = std::forward<decltype(points)>(points);
-
-        const auto [first, last] = std::ranges::unique(uniquePoints, std::equal_to<>{});
-        uniquePoints.erase(first, last);
 
         if (boundary == Boundary::Closed &&
-            uniquePoints.size() > 1 &&
-            uniquePoints.front() == uniquePoints.back())
+            uniqueActualPoints.size() > 1 &&
+            uniqueActualPoints.front() == uniqueActualPoints.back())
         {
-            uniquePoints.pop_back();
-        }
+            uniqueActualPoints.pop_back();
 
-        if (uniquePoints.size() < minCountRequired) {
-            return Status::InvalidArg;
+            for (auto iter = duplicationFlags.rbegin(); iter != duplicationFlags.rend(); ++iter) {
+                if (!*iter) {
+                    *iter = true;
+                    break;
+                }
+            }
         }
-
-        uniquePoints.reserve(uniquePoints.size() + minCountRequired);
 
         state_ = State::Invalid;
-        points_ = std::move(uniquePoints);
+        rawPoints_.clear();
+        points_.clear();
         pointsDuplicationFlags_ = std::move(duplicationFlags);
-        hasDuplicatedPoints_ = (pointsSize != points_.size());
+        hasDuplicatedPoints_ = (uniqueActualPoints.size() != actualViewSize);
         params_.clear();
         paramsDuplicated_.clear();
         lengths_.clear();
@@ -357,12 +391,52 @@ namespace Cgr
         lengthsRatiosDuplicated_.clear();
         totalLength_ = {};
         boundingBoxes_.clear();
-        totalBoundingBox_.max = {};
-        totalBoundingBox_.min = {};
+        totalBoundingBox_ = {};
+
+        const auto uniqueActualPointsSize = uniqueActualPoints.size();
+
+        if (uniqueActualPointsSize == 1) {
+            const auto& singlePoint = uniqueActualPoints.front();
+            const auto flagsCount = pointsDuplicationFlags_.size();
+
+            rawPoints_ = std::move(newRawPoints);
+            points_.push_back(singlePoint);
+            params_.push_back(0.0);
+            paramsDuplicated_.assign(flagsCount, 0.0);
+            lengths_.push_back(0.0);
+            lengthsDuplicated_.assign(flagsCount, 0.0);
+            lengthsRatios_.push_back(0.0);
+            lengthsRatiosDuplicated_.assign(flagsCount, 0.0);
+            totalLength_ = 0.0;
+            boundingBoxes_.push_back(BoundingBox3D{ .min = singlePoint, .max = singlePoint });
+            totalBoundingBox_ = boundingBoxes_.front();
+           
+            boundary_ = boundary;
+            extrapolation_ = extrapolation;
+            state_ = State::Degenerate;
+            return Status::Success;
+        }
+
+        if (boundary == Boundary::Closed && uniqueActualPointsSize < 3) {
+            pointsDuplicationFlags_.clear();
+            return Status::InvalidArg;
+        }
+
+        if (boundary == Boundary::Opened && extrapolation == Extrapolation::Manual) {
+            points_.reserve(uniqueActualPointsSize + 2);
+            points_.push_back(newRawPoints.front());
+            points_.insert(points_.end(), uniqueActualPoints.begin(), uniqueActualPoints.end());
+            points_.push_back(newRawPoints.back());
+        }
+        else {
+            points_ = std::move(uniqueActualPoints);
+            points_.reserve(uniqueActualPointsSize + (boundary == Boundary::Opened ? 2 : 3));
+        }
 
         auto status = extrapolate(boundary, extrapolation);
         if (status != Status::Success) {
             points_.clear();
+            pointsDuplicationFlags_.clear();
             return Status::InvalidParam;
         }
 
@@ -420,49 +494,86 @@ namespace Cgr
 
         calculateTotalBoundingBox();
 
+        rawPoints_ = std::move(newRawPoints);
         boundary_ = boundary;
         extrapolation_ = extrapolation;
         state_ = State::Valid;
         return Status::Success;
     }
 
+    // Adds or updates the phantom endpoint control points needed to evaluate the boundary
+    // segments according to the given boundary and extrapolation modes.
     CatmullRomSpline::Status CatmullRomSpline::extrapolate(
         const Boundary boundary,
         const Extrapolation extrapolation)& 
     {
-        if (extrapolation == Extrapolation::Manual) {
-            return Status::Success;
-        }
+        switch (boundary) {
+        case Boundary::Opened:
+            switch (extrapolation) {
+            case Extrapolation::Auto:
+            {
+                assert(
+                    points_.size() >= 2 &&
+                    "Opened spline with auto extrapolation must have at least 2 unique points.");
 
-        const auto& firstPoint = points_.front();
-        const auto& secondPoint = points_[1];
-        const auto& lastPoint = points_.back();
+                const auto firstControl = points_.front() * 2.0 - points_[1];
+                const auto lastControl = points_.back() * 2.0 - points_[points_.size() - 2];
 
-        if (boundary == Boundary::Opened) {
-            const auto& penultimatePoint = points_[points_.size() - 2];
+                if (!firstControl.isFinite() || !lastControl.isFinite()) {
+                    return Status::InvalidCalculation;
+                }
 
-            const auto firstControl = firstPoint * 2.0 - secondPoint;
-            const auto lastControl = lastPoint * 2.0 - penultimatePoint;
+                points_.insert(points_.begin(), firstControl);
+                points_.push_back(lastControl);
 
-            if (!firstControl.isFinite() || !lastControl.isFinite()) {
-                points_.clear();
+                return Status::Success;
+            }
+            case Extrapolation::Manual:
+            {
+                assert(
+                    points_.size() >= 4 &&
+                    "Opened spline with manual extrapolation must have at least 4 points.");
+
+                const auto n = points_.size();
+
+                if (points_[0] == points_[1]) {
+                    points_[0] = points_[1] * 2.0 - points_[2];
+                    if (!points_[0].isFinite()) {
+                        return Status::InvalidCalculation;
+                    }
+                }
+
+                if (points_[n - 1] == points_[n - 2]) {
+                    points_[n - 1] = points_[n - 2] * 2.0 - points_[n - 3];
+                    if (!points_[n - 1].isFinite()) {
+                        return Status::InvalidCalculation;
+                    }
+                }
+
+                return Status::Success;
+            }
+            default:
                 return Status::InvalidArg;
             }
+        case Boundary::Closed:
+        {
+            assert(
+                points_.size() >= 3 &&
+                "Closed spline must have at least 3 unique points");
 
-            points_.insert(points_.begin(), firstControl);
-            points_.push_back(lastControl);
-        }
-        else {
-            const auto firstControl = lastPoint;
-            const auto penultimateControl = firstPoint;
-            const auto lastControl = secondPoint;
+            const auto firstControl = points_.back();
+            const auto penultimateControl = points_.front();
+            const auto lastControl = points_[1];
 
             points_.insert(points_.begin(), firstControl);
             points_.push_back(penultimateControl);
             points_.push_back(lastControl);
-        }
 
-        return Status::Success;
+            return Status::Success;
+        }
+        default:
+            return Status::InvalidArg;
+        }
     }
 
     // Computes centripetal knot parameterization (alpha = 0.5, step = sqrt(distance)) and
@@ -1045,6 +1156,7 @@ namespace Cgr
         return result;
     }
 
+    // Computes the overall axis-aligned bounding box (AABB) enclosing all segment bounding boxes.
     void CatmullRomSpline::calculateTotalBoundingBox()& noexcept {
         assert(
             !boundingBoxes_.empty() &&
@@ -1078,6 +1190,8 @@ namespace Cgr
         assert(totalBoundingBox_.isValid() && "Total bounding box must be valid");
     }
 
+    // Prepends a finite 3D control point to the start of the active spline path 
+    // (preserving the leading guide point in Opened + Manual mode)
     CatmullRomSpline::Status CatmullRomSpline::pushPointFront(const Point3D& point)& {
         if (state_ == State::Invalid) {
             return Status::InvalidSpline;
@@ -1087,19 +1201,19 @@ namespace Cgr
             return Status::InvalidArg;
         }
 
-        auto currentPoints = points();
-        if (!currentPoints) {
-            return currentPoints.error();
-        }
+        auto updated = rawPoints_;
 
-        std::vector<Point3D> copy;
-        copy.reserve(currentPoints->size() + 1);
-        copy.push_back(point);
-        copy.append_range(*currentPoints);
+        const auto insertPos =
+            (boundary_ == Boundary::Opened && extrapolation_ == Extrapolation::Manual)
+            ? updated.begin() + 1
+            : updated.begin();
 
-        return setPoints(std::move(copy), boundary_, extrapolation_);
+        updated.insert(insertPos, point);
+        return setPoints(std::move(updated), boundary_, extrapolation_);
     }
 
+    // Appends a finite 3D control point to the end of the active spline path 
+    // (preserving the trailing guide point in Opened + Manual mode)
     CatmullRomSpline::Status CatmullRomSpline::pushPointBack(const Point3D& point)& {
         if (state_ == State::Invalid) {
             return Status::InvalidSpline;
@@ -1109,25 +1223,27 @@ namespace Cgr
             return Status::InvalidArg;
         }
 
-        auto currentPoints = points();
-        if (!currentPoints) {
-            return currentPoints.error();
+        auto updated = rawPoints_;
+
+        if (boundary_ == Boundary::Opened && extrapolation_ == Extrapolation::Manual) {
+            updated.insert(updated.end() - 1, point);
+        }
+        else {
+            updated.push_back(point);
         }
 
-        auto copy = std::move(*currentPoints);
-        copy.push_back(point);
-
-        return setPoints(std::move(copy), boundary_, extrapolation_);
+        return setPoints(std::move(updated), boundary_, extrapolation_);
     }
 
-    // Point index starts from 0.
+    // pointIndex starts from 0 (in the actual control points list, including duplicates) and is
+    // clamped to the valid range. Inserts the given finite point immediately before that index.
     CatmullRomSpline::Status CatmullRomSpline::insertPointBeforePointIndex(
         const std::size_t pointIndex, 
         const Point3D& point)&
     {
-        const auto count = pointsCount();
+        const auto count = pointsCount(Duplication::Allow);
         if (!count) {
-            return Status::InvalidArg;
+            return count.error();
         }
 
         const auto clampedIndex = std::clamp(pointIndex, std::size_t{ 0 }, *count - 1);
@@ -1136,25 +1252,29 @@ namespace Cgr
             return Status::InvalidArg;
         }
 
-        auto currentPoints = points();
-        if (!currentPoints) {
-            return currentPoints.error();
-        }
+        auto updated = rawPoints_;
 
-        auto copy = std::move(*currentPoints);
-        copy.insert(copy.begin() + static_cast<std::ptrdiff_t>(clampedIndex), point);
+        const auto offset = 
+            (boundary_ == Boundary::Opened && extrapolation_ == Extrapolation::Manual)
+            ? std::ptrdiff_t{ 1 }
+            : std::ptrdiff_t{ 0 };
 
-        return setPoints(std::move(copy), boundary_, extrapolation_);
+        updated.insert(
+            updated.begin() + offset + static_cast<std::ptrdiff_t>(clampedIndex),
+            point);
+
+        return setPoints(std::move(updated), boundary_, extrapolation_);
     }
 
-    // Point index starts from 0.
+    // pointIndex starts from 0 (in the actual control points list, including duplicates) and is
+    // clamped to the valid range. Inserts the given finite point immediately after that index.
     CatmullRomSpline::Status CatmullRomSpline::insertPointAfterPointIndex(
         const std::size_t pointIndex,
         const Point3D& point)&
     {
-        const auto count = pointsCount();
+        const auto count = pointsCount(Duplication::Allow);
         if (!count) {
-            return Status::InvalidArg;
+            return count.error();
         }
 
         const auto clampedIndex = std::clamp(pointIndex, std::size_t{ 0 }, *count - 1);
@@ -1163,21 +1283,25 @@ namespace Cgr
             return Status::InvalidArg;
         }
 
-        auto currentPoints = points();
-        if (!currentPoints) {
-            return currentPoints.error();
-        }
+        auto updated = rawPoints_;
 
-        auto copy = std::move(*currentPoints);
-        copy.insert(copy.begin() + static_cast<std::ptrdiff_t>(clampedIndex + 1), point);
+        const auto offset =
+            (boundary_ == Boundary::Opened && extrapolation_ == Extrapolation::Manual)
+            ? std::ptrdiff_t{ 1 }
+            : std::ptrdiff_t{ 0 };
 
-        return setPoints(std::move(copy), boundary_, extrapolation_);
+        updated.insert(
+            updated.begin() + offset + static_cast<std::ptrdiff_t>(clampedIndex + 1),
+            point);
+
+        return setPoints(std::move(updated), boundary_, extrapolation_);
     }
 
     // tParam is assumed to be in the range 0.0 - 1.0. A value out of that range will be 
     // clamped to that range. If the point parameter is nullopt, then the point will be
     // found at the given tParam and inserted between the points that surround the passed
-    // tParam. Otherwise, the given point will be inserted there.
+    // tParam. Otherwise, the given point will be inserted there. If the spline is in
+    // State::Degenerate, the point is appended to the end of the active points list.
     CatmullRomSpline::Status CatmullRomSpline::insertPointAtParameter(
         const double tParam, 
         const std::optional<Point3D>& point)&
@@ -1207,9 +1331,8 @@ namespace Cgr
             targetPoint = *paramPoint;
         }
 
-        auto currentPoints = points();
-        if (!currentPoints) {
-            return currentPoints.error();
+        if (state_ == State::Degenerate) {
+            return pushPointBack(targetPoint);
         }
 
         const auto segmentIndex = segmentIndexByParameter(tParam);
@@ -1217,17 +1340,40 @@ namespace Cgr
             return segmentIndex.error();
         }
 
-        auto copy = std::move(*currentPoints);
-        copy.insert(copy.begin() + static_cast<std::ptrdiff_t>(*segmentIndex + 1), targetPoint);
+        const auto targetUniqueNode = *segmentIndex + 1;
+        std::size_t uniqueCounter{};
+        std::size_t insertActualIndex = pointsDuplicationFlags_.size();
 
-        return setPoints(std::move(copy), boundary_, extrapolation_);
+        for (std::size_t i{}; i < pointsDuplicationFlags_.size(); ++i) {
+            if (!pointsDuplicationFlags_[i]) {
+                if (uniqueCounter == targetUniqueNode) {
+                    insertActualIndex = i;
+                    break;
+                }
+                ++uniqueCounter;
+            }
+        }
+
+        auto updated = rawPoints_;
+
+        const auto offset =
+            (boundary_ == Boundary::Opened && extrapolation_ == Extrapolation::Manual)
+            ? std::ptrdiff_t{ 1 }
+            : std::ptrdiff_t{ 0 };
+
+        updated.insert(
+            updated.begin() + offset + static_cast<std::ptrdiff_t>(insertActualIndex),
+            targetPoint);
+
+        return setPoints(std::move(updated), boundary_, extrapolation_);
     }
 
     // length is assumed to be in the range >= 0.0 (up to total spline length). 
     // A value out of that range will be clamped to that range. If the point 
     // parameter is nullopt, then the point will be found at the given length and 
     // inserted between the points that surround the passed length. 
-    // Otherwise, the given point will be inserted there.
+    // Otherwise, the given point will be inserted there. If the spline is in
+    // State::Degenerate, the point is appended to the end of the active points list.
     CatmullRomSpline::Status CatmullRomSpline::insertPointAtLength(
         const double length, 
         const std::optional<Point3D>& point)&
@@ -1244,23 +1390,24 @@ namespace Cgr
     // A value out of that range will be clamped to that range. If the point 
     // parameter is nullopt, then the point will be found at the given ratio and 
     // inserted between the points that surround the passed ratio. 
-    // Otherwise, the given point will be inserted there.
+    // Otherwise, the given point will be inserted there. If the spline is in
+    // State::Degenerate, the point is appended to the end of the active points list.
     CatmullRomSpline::Status CatmullRomSpline::insertPointAtLengthRatio(
         const double ratio, 
         const std::optional<Point3D>& point)&
     {
-        if (!std::isfinite(ratio)) {
-            return Status::InvalidArg;
+        const auto length = lengthByLengthRatio(ratio);
+        if (!length) {
+            return length.error();
         }
 
-        const auto clampedRatio = std::clamp(ratio, 0.0, 1.0);
-        return insertPointAtLength(clampedRatio * totalLength_, point);
+        return insertPointAtLength(*length, point);
     }
 
-    // targetPoint is used to find the closest point on the spline. If the point
-    // parameter is nullopt, then that closest point on the spline will be inserted 
-    // between the points that surround it. Otherwise, the given point will be 
-    // inserted there.
+    // targetPoint must be a finite 3D point and is used to find the closest point on the spline.
+    // If the point parameter is nullopt, then that closest point on the spline will be inserted 
+    // between the points that surround it. Otherwise, the given point will be inserted there.
+    // If the spline is in State::Degenerate, the point is appended to the end of the active points list.
     CatmullRomSpline::Status CatmullRomSpline::insertPointAtClosestPoint(
         const Point3D& targetPoint, 
         const std::optional<Point3D>& point)&
@@ -1276,22 +1423,32 @@ namespace Cgr
     // segmentIndex starts from 0 and is assumed to be in the valid segment range. A value out of
     // that range will be clamped to that range. If the point parameter is nullopt, then the midpoint
     // of the given segment will be found and inserted between its endpoints. Otherwise, the given
-    // point will be inserted there.
+    // point will be inserted there. If the spline is in State::Degenerate, the point is appended
+    // to the end of the active points list.
     CatmullRomSpline::Status CatmullRomSpline::insertPointAtSegmentIndex(
         const std::size_t segmentIndex,
         const std::optional<Point3D>& point)&
     {
-        const auto count = segmentsCount();
-        if (!count) {
-            return Status::InvalidArg;
+        if (state_ == State::Invalid) {
+            return Status::InvalidSpline;
         }
-
-        const auto internalSegmentIndex = 
-            std::clamp(segmentIndex, std::size_t{ 0 }, *count) + 1;
 
         if (point && !point->isFinite()) {
             return Status::InvalidArg;
         }
+
+        if (state_ == State::Degenerate) {
+            const auto targetPoint = point.value_or(points_.front());
+            return pushPointBack(targetPoint);
+        }
+
+        const auto count = segmentsCount();
+        if (!count) {
+            return count.error();
+        }
+
+        const auto clampedSegmentIndex = std::clamp(segmentIndex, std::size_t{ 0 }, *count - 1);
+        const auto internalSegmentIndex = clampedSegmentIndex + 1;
 
         Point3D targetPoint;
 
@@ -1311,15 +1468,32 @@ namespace Cgr
             targetPoint = *paramPoint;
         }
 
-        auto currentPoints = points();
-        if (!currentPoints) {
-            return currentPoints.error();
+        const auto targetUniqueNode = clampedSegmentIndex + 1;
+        std::size_t uniqueCounter{};
+        std::size_t insertActualIndex = pointsDuplicationFlags_.size();
+
+        for (std::size_t i{}; i < pointsDuplicationFlags_.size(); ++i) {
+            if (!pointsDuplicationFlags_[i]) {
+                if (uniqueCounter == targetUniqueNode) {
+                    insertActualIndex = i;
+                    break;
+                }
+                ++uniqueCounter;
+            }
         }
 
-        auto copy = std::move(*currentPoints);
-        copy.insert(copy.begin() + static_cast<std::ptrdiff_t>(internalSegmentIndex), targetPoint);
+        auto updated = rawPoints_;
 
-        return setPoints(std::move(copy), boundary_, extrapolation_);
+        const auto offset =
+            (boundary_ == Boundary::Opened && extrapolation_ == Extrapolation::Manual)
+            ? std::ptrdiff_t{ 1 }
+            : std::ptrdiff_t{ 0 };
+
+        updated.insert(
+            updated.begin() + offset + static_cast<std::ptrdiff_t>(insertActualIndex),
+            targetPoint);
+
+        return setPoints(std::move(updated), boundary_, extrapolation_);
     }
 
     // pointIndex starts from 0 and is assumed to be in the valid point range. A value out of
@@ -1329,9 +1503,9 @@ namespace Cgr
         const std::size_t pointIndex,
         const Point3D& point)&
     {
-        const auto count = pointsCount();
+        const auto count = pointsCount(Duplication::Allow);
         if (!count) {
-            return Status::InvalidArg;
+            return count.error();
         }
 
         const auto clampedIndex = std::clamp(pointIndex, std::size_t{ 0 }, *count - 1);
@@ -1340,51 +1514,55 @@ namespace Cgr
             return Status::InvalidArg;
         }
 
-        auto currentPoints = points();
-        if (!currentPoints) {
-            return currentPoints.error();
-        }
+        auto updated = rawPoints_;
 
-        auto copy = std::move(*currentPoints);
-        copy[clampedIndex] = point;
+        const auto offset =
+            (boundary_ == Boundary::Opened && extrapolation_ == Extrapolation::Manual)
+            ? std::size_t{ 1 }
+            : std::size_t{ 0 };
 
-        return setPoints(std::move(copy), boundary_, extrapolation_);
+        updated[offset + clampedIndex] = point;
+
+        return setPoints(std::move(updated), boundary_, extrapolation_);
     }
 
     // pointIndex starts from 0 and is assumed to be in the valid point range. A value out of
     // that range will be clamped to that range. The point at the given index will be removed
     // (requires enough remaining points to keep the spline valid).
     CatmullRomSpline::Status CatmullRomSpline::removePoint(const std::size_t pointIndex)& {
-        const auto count = pointsCount();
+        const auto count = pointsCount(Duplication::Allow);
         if (!count) {
-            return Status::InvalidArg;
+            return count.error();
         }
 
         const auto clampedIndex = std::clamp(pointIndex, std::size_t{ 0 }, *count - 1);
 
-        auto currentPoints = points();
-        if (!currentPoints) {
-            return currentPoints.error();
-        }
+        auto updated = rawPoints_;
 
-        auto copy = std::move(*currentPoints);
-        copy.erase(copy.begin() + static_cast<std::ptrdiff_t>(clampedIndex));
+        const auto offset =
+            (boundary_ == Boundary::Opened && extrapolation_ == Extrapolation::Manual)
+            ? std::size_t{ 1 }
+            : std::size_t{ 0 };
 
-        return setPoints(std::move(copy), boundary_, extrapolation_);
+        updated.erase(updated.begin() + offset + static_cast<std::ptrdiff_t>(clampedIndex));
+
+        return setPoints(std::move(updated), boundary_, extrapolation_);
     }
 
+    // Reverses the order of control points (including manual guide points if present) and
+    // rebuilds the spline.
     CatmullRomSpline::Status CatmullRomSpline::reverse()& {
-        auto currentPoints = points();
-        if (!currentPoints) {
-            return currentPoints.error();
+        if (state_ == State::Invalid) {
+            return Status::InvalidSpline;
         }
+        
+        auto updated = rawPoints_;
+        std::ranges::reverse(updated);
 
-        auto copy = std::move(*currentPoints);
-        std::ranges::reverse(copy);
-
-        return setPoints(std::move(copy), boundary_, extrapolation_);
+        return setPoints(std::move(updated), boundary_, extrapolation_);
     }
 
+    // Returns the current boundary mode (Opened or Closed) of the spline.
     std::expected<CatmullRomSpline::Boundary, CatmullRomSpline::Status> 
         CatmullRomSpline::boundary() const& noexcept
     {
@@ -1395,7 +1573,13 @@ namespace Cgr
         return boundary_;
     }
 
+    // Changes the spline boundary mode (Opened or Closed) and rebuilds the spline, 
+    // adjusting guide points automatically when switching to or from Opened + Manual mode.
     CatmullRomSpline::Status CatmullRomSpline::setBoundary(const Boundary boundary)& {
+        if (boundary != Boundary::Opened && boundary != Boundary::Closed) {
+            return Status::InvalidArg;
+        }
+        
         if (state_ == State::Invalid) {
             return Status::InvalidSpline;
         }
@@ -1404,23 +1588,50 @@ namespace Cgr
             return Status::Success;
         }
 
-        if (boundary != Boundary::Opened && boundary != Boundary::Closed) {
-            return Status::InvalidArg;
+        std::vector<Point3D> updated;
+
+        if (boundary_ == Boundary::Opened &&
+            extrapolation_ == Extrapolation::Manual &&
+            boundary == Boundary::Closed)
+        {
+            updated.assign(rawPoints_.begin() + 1, rawPoints_.end() - 1);
+        }
+        else if (boundary_ == Boundary::Closed &&
+            boundary == Boundary::Opened &&
+            extrapolation_ == Extrapolation::Manual)
+        {
+            updated.reserve(rawPoints_.size() + 2);
+            updated.push_back(rawPoints_.front());
+            updated.append_range(rawPoints_);
+            updated.push_back(rawPoints_.back());
+        }
+        else {
+            updated = rawPoints_;
         }
 
-        auto currentPoints = points();
-        if (!currentPoints) {
-            return currentPoints.error();
-        }
-
-        return setPoints(std::move(*currentPoints), boundary, extrapolation_);
+        return setPoints(std::move(updated), boundary, extrapolation_);
     }
 
+    // Returns the number of active control points (excluding internal phantom guide points),
+    // either including consecutive duplicates (Duplication::Allow) or unique points only
+    // (Duplication::Disallow).
     std::expected<std::size_t, CatmullRomSpline::Status> 
-        CatmullRomSpline::pointsCount() const& noexcept
+        CatmullRomSpline::pointsCount(const Duplication duplication) const& noexcept
     {
         if (state_ == State::Invalid) {
             return std::unexpected{ Status::InvalidSpline };
+        }
+
+        if (duplication != Duplication::Allow && duplication != Duplication::Disallow) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
+        if (duplication == Duplication::Allow) {
+            return pointsDuplicationFlags_.size();
+        }
+
+        if (state_ == State::Degenerate) {
+            return std::size_t{ 1 };
         }
 
         switch (boundary_) {
@@ -1431,15 +1642,32 @@ namespace Cgr
         default:
             return std::unexpected{ Status::InvalidSpline };
         }
-
-        return std::unexpected{ Status::InvalidSpline };
     }
 
+    // Returns a copy of the active control points (excluding internal phantom guide points),
+    // either including consecutive duplicates (Duplication::Allow) or unique points only
+    // (Duplication::Disallow).
     std::expected<std::vector<Point3D>, CatmullRomSpline::Status> 
-        CatmullRomSpline::points() const&
+        CatmullRomSpline::points(const Duplication duplication) const&
     {
+        if (duplication != Duplication::Allow && duplication != Duplication::Disallow) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
         if (state_ == State::Invalid) {
             return std::unexpected{ Status::InvalidSpline };
+        }
+
+        if (duplication == Duplication::Allow) {
+            if (boundary_ == Boundary::Opened && extrapolation_ == Extrapolation::Manual) {
+                return std::vector<Point3D>{ rawPoints_.begin() + 1, rawPoints_.end() - 1 };
+            }
+
+            return rawPoints_;
+        }
+
+        if (state_ == State::Degenerate) {
+            return points_;
         }
 
         switch (boundary_) {
@@ -1447,16 +1675,35 @@ namespace Cgr
             return std::vector<Point3D>{ points_.begin() + 1, points_.end() - 1 };
         case Boundary::Closed:
             return std::vector<Point3D>{ points_.begin() + 1, points_.end() - 2 };
+        default:
+            return std::unexpected{ Status::InvalidSpline };
         }
-
-        return std::unexpected{ Status::InvalidSpline };
     }
 
+    // Returns a non-owning view of the active control points (excluding internal phantom guide
+    // points), either including consecutive duplicates (Duplication::Allow) or unique points only
+    // (Duplication::Disallow). Valid until the spline is next modified.
     std::expected<std::span<const Point3D>, CatmullRomSpline::Status>
-        CatmullRomSpline::pointsView() const& noexcept
+        CatmullRomSpline::pointsView(const Duplication duplication) const& noexcept
     {
+        if (duplication != Duplication::Allow && duplication != Duplication::Disallow) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
         if (state_ == State::Invalid) {
             return std::unexpected{ Status::InvalidSpline };
+        }
+
+        if (duplication == Duplication::Allow) {
+            if (boundary_ == Boundary::Opened && extrapolation_ == Extrapolation::Manual) {
+                return std::span<const Point3D>{ rawPoints_.begin() + 1, rawPoints_.end() - 1 };
+            }
+
+            return std::span<const Point3D>{ rawPoints_ };
+        }
+
+        if (state_ == State::Degenerate) {
+            return std::span<const Point3D>{ points_ };
         }
 
         switch (boundary_) {
@@ -1464,11 +1711,13 @@ namespace Cgr
             return std::span<const Point3D>{ points_.begin() + 1, points_.end() - 1 };
         case Boundary::Closed:
             return std::span<const Point3D>{ points_.begin() + 1, points_.end() - 2 };
+        default:
+            return std::unexpected{ Status::InvalidSpline };
         }
-
-        return std::unexpected{ Status::InvalidSpline };
     }
 
+    // Returns a copy of the axis-aligned bounding boxes (AABBs) for all active spline segments
+    // (or a single point-sized bounding box if the spline is in State::Degenerate).
     std::expected<std::vector<BoundingBox3D>, CatmullRomSpline::Status> 
         CatmullRomSpline::boundingBoxes() const& 
     {
@@ -1479,6 +1728,8 @@ namespace Cgr
         return boundingBoxes_;
     }
 
+    // Returns the overall axis-aligned bounding box (AABB) enclosing the entire spline
+    // (or a single point-sized bounding box if the spline is in State::Degenerate).
     std::expected<BoundingBox3D, CatmullRomSpline::Status> 
         CatmullRomSpline::totalBoundingBox() const& noexcept
     {
@@ -1510,6 +1761,18 @@ namespace Cgr
     std::expected<std::size_t, CatmullRomSpline::Status> CatmullRomSpline::pointIndexByParameter(
         const double tParam) const&
     {
+        if (state_ == State::Invalid) {
+            return std::unexpected{ Status::InvalidSpline };
+        }
+
+        if (!std::isfinite(tParam)) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
+        if (state_ == State::Degenerate) {
+            return std::size_t{ 0 };
+        }
+
         const auto segmentIndex = segmentIndexByParameter(tParam);
         if (!segmentIndex) {
             return std::unexpected{ segmentIndex.error() };
@@ -1522,12 +1785,25 @@ namespace Cgr
         const auto half = t1 * 0.5 + t2 * 0.5;
         const auto clampedT = std::clamp(tParam, 0.0, 1.0);
 
-        return clampedT < half ? *segmentIndex : *segmentIndex + 1;
+        if (clampedT < half) {
+            return *segmentIndex;
+        }
+
+        const auto nextIndex = *segmentIndex + 1;
+        if (boundary_ == Boundary::Closed) {
+            const auto uniquePointsCount = points_.size() - 3;
+            return nextIndex % uniquePointsCount;
+        }
+
+        return nextIndex;
+
+       //return clampedT < half ? *segmentIndex : *segmentIndex + 1;
     }
 
-    // length is assumed to be in the range >= 0.0 (up to total spline length). A value out of that
-    // range will be clamped to that range. Returns the index (starting from 0) of the control point
-    // closest in parameter to the given length.
+    // length is assumed to be in the range >= 0.0 (up to total spline length). 
+    // A value out of that range will be clamped to that range. Returns the index
+    // (starting from 0) of the unique control point closest in parameter to the
+    // point at the given arc length (wraps to 0 at the end of a Closed spline).
     std::expected<std::size_t, CatmullRomSpline::Status> CatmullRomSpline::pointIndexByLength(
         const double length) const&
     {
@@ -1539,22 +1815,24 @@ namespace Cgr
         return pointIndexByParameter(*globalT);
     }
 
-    // ratio is assumed to be in the range 0.0 - 1.0. A value out of that range will be clamped to
-    // that range. Returns the index (starting from 0) of the control point closest in parameter
-    // to the given ratio.
+    // ratio is assumed to be in the range 0.0 - 1.0. A value out of that range
+    // will be clamped to that range. Returns the index (starting from 0) of the 
+    // unique control point closest in parameter to the point at the given normalized
+    // length ratio (wraps to 0 at the end of a Closed spline).
     std::expected<std::size_t, CatmullRomSpline::Status> CatmullRomSpline::pointIndexByLengthRatio(
         const double ratio) const&
     {
-        if (!std::isfinite(ratio)) {
-            return std::unexpected{ Status::InvalidArg };
+        const auto length = lengthByLengthRatio(ratio);
+        if (!length) {
+            return std::unexpected{ length.error() };
         }
 
-        const auto clampedRatio = std::clamp(ratio, 0.0, 1.0);
-        return pointIndexByLength(clampedRatio * totalLength_);
+        return pointIndexByLength(*length);
     }
 
-    // targetPoint is used to find the closest point on the spline. Returns the index (starting from 0)
-    // of the control point closest in parameter to that closest point on the spline.
+    // targetPoint must be a finite 3D point and is used to find the closest point on the spline.
+    // Returns the index (starting from 0) of the unique control point closest in parameter to that
+    // closest point on the spline (wraps to 0 at the end of a Closed spline).
     std::expected<std::size_t, CatmullRomSpline::Status> CatmullRomSpline::pointIndexByClosestPoint(
         const Point3D& targetPoint) const&
     {
@@ -1590,6 +1868,10 @@ namespace Cgr
             {
                 return std::unexpected{ Status::InvalidArg };
             }
+        }
+
+        if (state_ == State::Degenerate) {
+            return std::vector<ParamPoint>{ { points_.front(), 0.0 } };
         }
 
         const auto clampedTolerance = std::max(tolerance, 1e-6);
@@ -1722,18 +2004,32 @@ namespace Cgr
     // pointIndex starts from 0 and is assumed to be in the valid point range. A value out of
     // that range will be clamped to that range. Returns the control point at the given index.
     std::expected<Point3D, CatmullRomSpline::Status> CatmullRomSpline::pointByPointIndex(
-        const std::size_t pointIndex) const&
+        const std::size_t pointIndex,
+        const Duplication duplication) const&
     {
-        if (state_ == State::Invalid) {
-            return std::unexpected{ Status::InvalidSpline };
+        if (duplication != Duplication::Allow && duplication != Duplication::Disallow) {
+            return std::unexpected{ Status::InvalidArg };
         }
 
-        const auto count = pointsCount();
+        const auto count = pointsCount(duplication);
         if (!count) {
-            return std::unexpected{ Status::InvalidSpline };
+            return std::unexpected{ count.error() };
         }
 
         const auto clampedIndex = std::clamp(pointIndex, std::size_t{ 0 }, *count - 1);
+
+        if (duplication == Duplication::Allow) {
+            const auto offset =
+                (boundary_ == Boundary::Opened && extrapolation_ == Extrapolation::Manual)
+                ? std::size_t{ 1 }
+                : std::size_t{ 0 };
+
+            return rawPoints_[offset + clampedIndex];
+        }
+
+        if (state_ == State::Degenerate) {
+            return points_.front();
+        }
 
         return points_[clampedIndex + 1];
     }
@@ -1743,6 +2039,18 @@ namespace Cgr
     std::expected<Point3D, CatmullRomSpline::Status> CatmullRomSpline::pointByParameter(
         const double tParam) const&
     {
+        if (state_ == State::Invalid) {
+            return std::unexpected{ Status::InvalidSpline };
+        }
+
+        if (!std::isfinite(tParam)) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
+        if (state_ == State::Degenerate) {
+            return points_.front();
+        }
+
         const auto clampedT = std::clamp(tParam, 0.0, 1.0);
 
         const auto segmentIndex = segmentIndexByParameter(clampedT);
@@ -1752,12 +2060,7 @@ namespace Cgr
 
         const auto internalSegmentIndex = *segmentIndex + 1;
 
-        const auto point = interpolate(internalSegmentIndex, clampedT);
-        if (!point) {
-            return std::unexpected{ point.error() };
-        }
-
-        return point;
+        return interpolate(internalSegmentIndex, clampedT);
     }
 
     // Evaluates a 3D point on the non-uniform Catmull-Rom spline at globalT using the
@@ -1840,6 +2143,10 @@ namespace Cgr
             return std::unexpected{ Status::InvalidArg };
         }
 
+        if (state_ == State::Degenerate) {
+            return points_.front();
+        }
+
         if (length <= 0.0) {
             return points_[1];
         }
@@ -1856,17 +2163,18 @@ namespace Cgr
         return pointByParameter(*globalT);
     }
 
-    // ratio is assumed to be in the range 0.0 - 1.0. A value out of that range will be clamped to
-    // that range. Returns the interpolated point on the spline at the given ratio.
+    // ratio is assumed to be in the range 0.0 - 1.0. A value out of that range 
+    // will be clamped to that range. Returns the interpolated point on the spline 
+    // at the given normalized length ratio.
     std::expected<Point3D, CatmullRomSpline::Status> CatmullRomSpline::pointByLengthRatio(
         const double ratio) const& 
     {
-        if (!std::isfinite(ratio)) {
-            return std::unexpected{ Status::InvalidArg };
+        const auto length = lengthByLengthRatio(ratio);
+        if (!length) {
+            return std::unexpected{ length.error() };
         }
 
-        const auto clampedRatio = std::clamp(ratio, 0.0, 1.0);
-        return pointByLength(clampedRatio * totalLength_);
+        return pointByLength(*length);
     }
 
     // targetPoint is used to find the closest point on the spline. Returns that closest point
@@ -1895,6 +2203,10 @@ namespace Cgr
             return std::unexpected{ Status::InvalidSpline };
         }
 
+        if (state_ == State::Degenerate) {
+            return std::size_t{ 0 };
+        }
+
         return points_.size() - 3;
     }
 
@@ -1903,7 +2215,7 @@ namespace Cgr
     std::expected<std::size_t, CatmullRomSpline::Status> CatmullRomSpline::segmentIndexByParameter(
         const double tParam) const&
     {
-        if (state_ == State::Invalid) {
+        if (state_ == State::Invalid || state_ == State::Degenerate) {
             return std::unexpected{ Status::InvalidSpline };
         }
 
@@ -1936,7 +2248,7 @@ namespace Cgr
     std::expected<std::size_t, CatmullRomSpline::Status> CatmullRomSpline::segmentIndexByLength(
         const double length) const&
     {
-        if (state_ == State::Invalid) {
+        if (state_ == State::Invalid || state_ == State::Degenerate) {
             return std::unexpected{ Status::InvalidSpline };
         }
 
@@ -1963,21 +2275,24 @@ namespace Cgr
         return std::min(index, lastSegmentIndex);
     }
 
-    // ratio is assumed to be in the range 0.0 - 1.0. A value out of that range will be clamped to
-    // that range. Returns the index (starting from 0) of the segment containing the given ratio.
+    // ratio is assumed to be in the range 0.0 - 1.0. A value out of that range 
+    // will be clamped to that range. Returns the index (starting from 0) of the
+    // segment containing the given normalized length ratio. Returns Status::InvalidSpline 
+    // if the spline is Invalid or Degenerate.
     std::expected<std::size_t, CatmullRomSpline::Status> CatmullRomSpline::segmentIndexByLengthRatio(
         const double ratio) const&
     {
-        if (!std::isfinite(ratio)) {
-            return std::unexpected{ Status::InvalidArg };
+        const auto length = lengthByLengthRatio(ratio);
+        if (!length) {
+            return std::unexpected{ length.error() };
         }
 
-        const auto clampedRatio = std::clamp(ratio, 0.0, 1.0);
-        return segmentIndexByLength(clampedRatio * totalLength_);
+        return segmentIndexByLength(*length);
     }
 
-    // targetPoint is used to find the closest point on the spline. Returns the index (starting from 0)
-    // of the segment containing that closest point on the spline.
+    // targetPoint must be a finite 3D point and is used to find the closest point on the spline.
+    // Returns the index (starting from 0) of the segment containing that closest point 
+    // (or Status::InvalidSpline if the spline is Invalid or Degenerate).
     std::expected<std::size_t, CatmullRomSpline::Status> CatmullRomSpline::segmentIndexByClosestPoint(
         const Point3D& targetPoint) const&
     {
@@ -1993,18 +2308,27 @@ namespace Cgr
     // that range will be clamped to that range. Returns the parameter (in the range 0.0 - 1.0)
     // corresponding to the control point at the given index.
     std::expected<double, CatmullRomSpline::Status> CatmullRomSpline::parameterByPointIndex(
-        const std::size_t pointIndex) const&
+        const std::size_t pointIndex,
+        const Duplication duplication) const&
     {
-        if (state_ == State::Invalid) {
-            return std::unexpected{ Status::InvalidSpline };
-        }
-
-        const auto count = pointsCount();
-        if (!count) {
+        if (duplication != Duplication::Allow && duplication != Duplication::Disallow) {
             return std::unexpected{ Status::InvalidArg };
         }
 
+        const auto count = pointsCount(duplication);
+        if (!count) {
+            return std::unexpected{ count.error() };
+        }
+
         const auto clampedIndex = std::clamp(pointIndex, std::size_t{ 0 }, *count - 1);
+
+        if (duplication == Duplication::Allow) {
+            return paramsDuplicated_[clampedIndex];
+        }
+
+        if (state_ == State::Degenerate) {
+            return 0.0;
+        }
 
         return params_[clampedIndex + 1];
     }
@@ -2142,17 +2466,18 @@ namespace Cgr
         return std::clamp(globalT, 0.0, 1.0);
     }
 
-    // ratio is assumed to be in the range 0.0 - 1.0. A value out of that range will be clamped to
-    // that range. Returns the parameter (in the range 0.0 - 1.0) corresponding to the given length ratio.
+    // ratio is assumed to be in the range 0.0 - 1.0. A value out of that range will
+    // be clamped to that range. Returns the parameter (in the range 0.0 - 1.0)
+    // corresponding to the given normalized length ratio along the spline.
     std::expected<double, CatmullRomSpline::Status> CatmullRomSpline::parameterByLengthRatio(
         const double ratio) const& 
     {
-        if (!std::isfinite(ratio)) {
-            return std::unexpected{ Status::InvalidArg };
+        const auto length = lengthByLengthRatio(ratio);
+        if (!length) {
+            return std::unexpected{ length.error() };
         }
 
-        const auto clampedRatio = std::clamp(ratio, 0.0, 1.0);
-        return parameterByLength(clampedRatio * totalLength_);
+        return parameterByLength(*length);
     }
 
     // targetPoint must be a finite 3D point and is used to find the closest point on the spline.
@@ -2166,6 +2491,10 @@ namespace Cgr
 
         if (!targetPoint.isFinite()) {
             return std::unexpected{ Status::InvalidArg };
+        }
+
+        if (state_ == State::Degenerate) {
+            return 0.0;
         }
 
         const std::array<double, 4> sampleLocalTs{ 0.0, 0.25, 0.5, 0.75 };
@@ -2353,15 +2682,27 @@ namespace Cgr
         return std::make_pair(refinedGlobalT, *refinedDistance);
     }
 
+    // Returns the normalized knot parameters (in the range 0.0 - 1.0) for the 
+    // active control points (excluding internal phantom guide points), either
+    // including consecutive duplicates (Duplication::Allow) or unique points 
+    // only (Duplication::Disallow).
     std::expected<std::vector<double>, CatmullRomSpline::Status>
         CatmullRomSpline::params(const Duplication duplication) const&
     {
+        if (duplication != Duplication::Allow && duplication != Duplication::Disallow) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
         if (state_ == State::Invalid) {
             return std::unexpected{ Status::InvalidSpline };
         }
 
         if (duplication == Duplication::Allow) {
             return paramsDuplicated_;
+        }
+
+        if (state_ == State::Degenerate) {
+            return params_;
         }
 
         switch (boundary_) {
@@ -2374,50 +2715,66 @@ namespace Cgr
         return std::unexpected{ Status::InvalidSpline };
     }
 
+    // Returns the cumulative arc lengths from the start of the spline to each 
+    // active control point (excluding internal phantom guide points), either
+    // including consecutive duplicates (Duplication::Allow) or unique points 
+    // only (Duplication::Disallow).
     std::expected<std::vector<double>, CatmullRomSpline::Status> CatmullRomSpline::lengths(
-        const Duplication duplication) const& noexcept
+        const Duplication duplication) const&
     {
+        if (duplication != Duplication::Allow && duplication != Duplication::Disallow) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
         if (state_ == State::Invalid) {
             return std::unexpected{ Status::InvalidSpline };
         }
 
-        switch (duplication) {
-        case Duplication::Allow:
+        if (duplication == Duplication::Allow) {
             return lengthsDuplicated_;
-        case Duplication::Disallow:
-            return lengths_;
         }
 
-        return std::unexpected{ Status::InvalidSpline };
+        return lengths_;
     }
 
+    // Returns the normalized cumulative arc-length ratios (in the range 0.0 - 1.0) 
+    // for each active control point (excluding internal phantom guide points), 
+    // either including consecutive duplicates (Duplication::Allow) or unique points 
+    // only (Duplication::Disallow).
     std::expected<std::vector<double>, CatmullRomSpline::Status>
         CatmullRomSpline::lengthsRatios(const Duplication duplication) const&
     {
+        if (duplication != Duplication::Allow && duplication != Duplication::Disallow) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
         if (state_ == State::Invalid) {
             return std::unexpected{ Status::InvalidSpline };
         }
 
-        switch (duplication) {
-        case Duplication::Allow:
+        if (duplication == Duplication::Allow) {
             return lengthsRatiosDuplicated_;
-        case Duplication::Disallow:
-            return lengthsRatios_;
         }
 
-        return std::unexpected{ Status::InvalidSpline };
+        return lengthsRatios_;
     }
 
+    // Returns combined tuples of normalized parameter, cumulative arc length,
+    // and length ratio for each active control point (excluding internal phantom 
+    // guide points), either including consecutive duplicates (Duplication::Allow) 
+    // or unique points only (Duplication::Disallow).
     std::expected<std::vector<ParamLengthRatio>, CatmullRomSpline::Status>
         CatmullRomSpline::paramsLengthsRatios(const Duplication duplication) const&
     {
+        if (duplication != Duplication::Allow && duplication != Duplication::Disallow) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
         if (state_ == State::Invalid) {
             return std::unexpected{ Status::InvalidSpline };
         }
 
-        switch (duplication) {
-        case Duplication::Allow:
-        {
+        if (duplication == Duplication::Allow) {
             const auto count = pointsDuplicationFlags_.size();
             std::vector<ParamLengthRatio> result;
             result.reserve(count);
@@ -2432,35 +2789,32 @@ namespace Cgr
 
             return result;
         }
-        break;
-        case Duplication::Disallow:
-        {
-            const auto count = pointsCount();
-            if (!count) {
-                return std::unexpected{ Status::InvalidSpline };
-            }
 
-            std::vector<ParamLengthRatio> result;
-            result.reserve(*count);
-
-            for (const auto& [param, length, ratio] : std::views::zip(
-                params_ | std::views::drop(1) | std::views::take(*count),
-                lengths_,
-                lengthsRatios_))
-            {
-                result.push_back({ param, length, ratio });
-            }
-
-            return result;
+        if (state_ == State::Degenerate) {
+            return std::vector<ParamLengthRatio>{ { 0.0, 0.0, 0.0 } };
         }
-        break;
-        default:
+
+        const auto count = pointsCount();
+        if (!count) {
             return std::unexpected{ Status::InvalidSpline };
         }
 
-        return std::unexpected{ Status::InvalidSpline };
+        std::vector<ParamLengthRatio> result;
+        result.reserve(*count);
+
+        for (const auto& [param, length, ratio] : std::views::zip(
+            params_ | std::views::drop(1) | std::views::take(*count),
+            lengths_,
+            lengthsRatios_))
+        {
+            result.push_back({ param, length, ratio });
+        }
+
+        return result;
     }
 
+    // Returns the total arc length of the spline (or 0.0 if the spline is 
+    // in State::Degenerate).
     std::expected<double, CatmullRomSpline::Status>
         CatmullRomSpline::length() const& noexcept
     {
@@ -2475,14 +2829,23 @@ namespace Cgr
     // that range will be clamped to that range. Returns the cumulative length along the spline
     // from the start to the control point at the given index.
     std::expected<double, CatmullRomSpline::Status> CatmullRomSpline::lengthByPointIndex(
-        const std::size_t pointIndex) const&
+        const std::size_t pointIndex,
+        const Duplication duplication) const&
     {
-        const auto count = pointsCount();
-        if (!count) {
+        if (duplication != Duplication::Allow && duplication != Duplication::Disallow) {
             return std::unexpected{ Status::InvalidArg };
         }
 
+        const auto count = pointsCount(duplication);
+        if (!count) {
+            return std::unexpected{ count.error() };
+        }
+
         const auto clampedIndex = std::clamp(pointIndex, std::size_t{ 0 }, *count - 1);
+
+        if (duplication == Duplication::Allow) {
+            return lengthsDuplicated_[clampedIndex];
+        }
 
         return lengths_[clampedIndex];
     }
@@ -2498,6 +2861,10 @@ namespace Cgr
 
         if (!std::isfinite(tParam)) {
             return std::unexpected{ Status::InvalidArg };
+        }
+
+        if (state_ == State::Degenerate) {
+            return 0.0;
         }
 
         const auto clampedT = std::clamp(tParam, 0.0, 1.0);
@@ -2586,6 +2953,10 @@ namespace Cgr
             return std::unexpected{ Status::InvalidArg };
         }
 
+        if (state_ == State::Degenerate) {
+            return 0.0;
+        }
+
         if (totalLength_ <= 0.0) {
             return std::unexpected{ Status::InvalidSpline };
         }
@@ -2618,9 +2989,10 @@ namespace Cgr
     // at the given index, normalized to unit length if normalized is true.
     std::expected<Vector3D, CatmullRomSpline::Status> CatmullRomSpline::tangentByPointIndex(
         const std::size_t pointIndex, 
-        const bool normalized) const&
+        const bool normalized,
+        const Duplication duplication) const&
     {
-        const auto globalT = parameterByPointIndex(pointIndex);
+        const auto globalT = parameterByPointIndex(pointIndex, duplication);
         if (!globalT) {
             return std::unexpected{ globalT.error() };
         }
@@ -2630,7 +3002,8 @@ namespace Cgr
 
     // tParam is assumed to be in the range 0.0 - 1.0. A value out of that range will be clamped to
     // that range. Returns the tangent vector at the given tParam, normalized to unit length if
-    // normalized is true.
+    // normalized is true. In State::Degenerate, returns a zero vector if normalized is false,
+    // or Status::InvalidSpline if normalized is true.
     std::expected<Vector3D, CatmullRomSpline::Status> CatmullRomSpline::tangentByParameter(
         const double tParam, 
         const bool normalized) const&
@@ -2641,6 +3014,13 @@ namespace Cgr
 
         if (!std::isfinite(tParam)) {
             return std::unexpected{ Status::InvalidArg };
+        }
+
+        if (state_ == State::Degenerate) {
+            if (normalized) {
+                return std::unexpected{ Status::InvalidSpline };
+            }
+            return Vector3D{ 0.0, 0.0, 0.0 };
         }
 
         const auto clampedT = std::clamp(tParam, 0.0, 1.0);
@@ -2695,12 +3075,12 @@ namespace Cgr
         const double ratio, 
         const bool normalized) const&
     {
-        if (!std::isfinite(ratio)) {
-            return std::unexpected{ Status::InvalidArg };
+        const auto length = lengthByLengthRatio(ratio);
+        if (!length) {
+            return std::unexpected{ length.error() };
         }
 
-        const auto clampedRatio = std::clamp(ratio, 0.0, 1.0);
-        return tangentByLength(clampedRatio * totalLength_, normalized);
+        return tangentByLength(*length, normalized);
     }
 
     // targetPoint must be a finite 3D point and is used to find the closest point on the spline.
@@ -2723,9 +3103,10 @@ namespace Cgr
     // at the given index, normalized to unit length if normalized is true.
     std::expected<Vector3D, CatmullRomSpline::Status> CatmullRomSpline::normalByPointIndex(
         const std::size_t pointIndex, 
-        const bool normalized) const&
+        const bool normalized,
+        const Duplication duplication) const&
     {
-        const auto globalT = parameterByPointIndex(pointIndex);
+        const auto globalT = parameterByPointIndex(pointIndex, duplication);
         if (!globalT) {
             return std::unexpected{ globalT.error() };
         }
@@ -2735,7 +3116,8 @@ namespace Cgr
 
     // tParam is assumed to be in the range 0.0 - 1.0. A value out of that range will be clamped to
     // that range. Returns the normal vector at the given tParam, normalized to unit length if
-    // normalized is true.
+    // normalized is true. In State::Degenerate, returns a zero vector if normalized is false, 
+    // or Status::InvalidSpline if normalized is true.
     std::expected<Vector3D, CatmullRomSpline::Status> CatmullRomSpline::normalByParameter(
         const double tParam, 
         const bool normalized) const&
@@ -2746,6 +3128,13 @@ namespace Cgr
 
         if (!std::isfinite(tParam)) {
             return std::unexpected{ Status::InvalidArg };
+        }
+
+        if (state_ == State::Degenerate) {
+            if (normalized) {
+                return std::unexpected{ Status::InvalidSpline };
+            }
+            return Vector3D{ 0.0, 0.0, 0.0 };
         }
 
         const auto clampedT = std::clamp(tParam, 0.0, 1.0);
@@ -2817,12 +3206,12 @@ namespace Cgr
         const double ratio, 
         const bool normalized) const&
     {
-        if (!std::isfinite(ratio)) {
-            return std::unexpected{ Status::InvalidArg };
+        const auto length = lengthByLengthRatio(ratio);
+        if (!length) {
+            return std::unexpected{ length.error() };
         }
 
-        const auto clampedRatio = std::clamp(ratio, 0.0, 1.0);
-        return normalByLength(clampedRatio * totalLength_, normalized);
+        return normalByLength(*length, normalized);
     }
 
     // targetPoint must be a finite 3D point and is used to find the closest point on the spline.
@@ -2844,9 +3233,10 @@ namespace Cgr
     // that range will be clamped to that range. Returns the curvature of the spline at the control
     // point at the given index.
     std::expected<double, CatmullRomSpline::Status> CatmullRomSpline::curvatureByPointIndex(
-        const std::size_t pointIndex) const&
+        const std::size_t pointIndex,
+        const Duplication duplication) const&
     {
-        const auto globalT = parameterByPointIndex(pointIndex);
+        const auto globalT = parameterByPointIndex(pointIndex, duplication);
         if (!globalT) {
             return std::unexpected{ globalT.error() };
         }
@@ -2854,8 +3244,9 @@ namespace Cgr
         return curvatureByParameter(*globalT);
     }
 
-    // tParam is assumed to be in the range 0.0 - 1.0. A value out of that range will be clamped to
-    // that range. Returns the curvature of the spline at the given tParam.
+    // tParam is assumed to be in the range 0.0 - 1.0. A value out of that range
+    // will be clamped to that range. Returns the curvature of the spline at the 
+    // given tParam. Returns Status::InvalidSpline if the spline is Invalid or Degenerate.
     std::expected<double, CatmullRomSpline::Status> CatmullRomSpline::curvatureByParameter(
         const double tParam) const&
     {
@@ -2865,6 +3256,10 @@ namespace Cgr
 
         if (!std::isfinite(tParam)) {
             return std::unexpected{ Status::InvalidArg };
+        }
+
+        if (state_ == State::Degenerate) {
+            return std::unexpected{ Status::InvalidSpline };
         }
 
         const auto clampedT = std::clamp(tParam, 0.0, 1.0);
@@ -2942,17 +3337,16 @@ namespace Cgr
     std::expected<double, CatmullRomSpline::Status> CatmullRomSpline::curvatureByLengthRatio(
         const double ratio) const&
     {
-        if (!std::isfinite(ratio)) {
-            return std::unexpected{ Status::InvalidArg };
+        const auto length = lengthByLengthRatio(ratio);
+        if (!length) {
+            return std::unexpected{ length.error() };
         }
 
-        const auto clampedRatio = std::clamp(ratio, 0.0, 1.0);
-        return curvatureByLength(clampedRatio * totalLength_);
+        return curvatureByLength(*length);
     }
 
     // targetPoint must be a finite 3D point and is used to find the closest point on the spline.
     // Returns the curvature of the spline at that closest point.
-
     std::expected<double, CatmullRomSpline::Status> CatmullRomSpline::curvatureByClosestPoint(
         const Point3D& targetPoint) const&
     {
@@ -2970,9 +3364,10 @@ namespace Cgr
     // (LeftHanded or RightHanded) at the control point at the given index.
     std::expected<TangentBasis, CatmullRomSpline::Status> CatmullRomSpline::basisByPointIndex(
         const std::size_t pointIndex,
-        const CoordinateSystem system) const&
+        const CoordinateSystem system,
+        const Duplication duplication) const&
     {
-        const auto globalT = parameterByPointIndex(pointIndex);
+        const auto globalT = parameterByPointIndex(pointIndex, duplication);
         if (!globalT) {
             return std::unexpected{ globalT.error() };
         }
@@ -3064,12 +3459,12 @@ namespace Cgr
         const double ratio, 
         const CoordinateSystem system) const&
     {
-        if (!std::isfinite(ratio)) {
-            return std::unexpected{ Status::InvalidArg };
+        const auto length = lengthByLengthRatio(ratio);
+        if (!length) {
+            return std::unexpected{ length.error() };
         }
 
-        const auto clampedRatio = std::clamp(ratio, 0.0, 1.0);
-        return basisByLength(clampedRatio * totalLength_, system);
+        return basisByLength(*length, system);
     }
 
     // targetPoint must be a finite 3D point and is used to find the closest point on the spline.
@@ -3097,6 +3492,14 @@ namespace Cgr
         const std::optional<CameraLodSettings>& cameraLod,
         const CoordinateSystem system) const&
     {
+        if (state_ == State::Invalid || state_ == State::Degenerate) {
+            return std::unexpected{ Status::InvalidSpline };
+        }
+
+        if (system != CoordinateSystem::LeftHanded && system != CoordinateSystem::RightHanded) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
         const auto samples = adaptiveSample(tolerance, cameraLod);
         if (!samples) {
             return std::unexpected{ samples.error() };
@@ -3140,7 +3543,7 @@ namespace Cgr
             arcLengths.push_back(0.0);
         }
 
-        const auto firstTangent = tangentByParameter(sampleList.front().tParam);
+        const auto firstTangent = tangentByParameter(sampleList.front().tParam, true);
         if (!firstTangent) {
             return std::unexpected{ firstTangent.error() };
         }
@@ -3281,8 +3684,9 @@ namespace Cgr
     // tolerance must be > 0.0 (clamped to >= 1e-6) and defines the maximum sampling error.
     // cameraLod optionally scales tolerance per segment by distance if its fields are valid.
     // orientation selects how worldUpSpline is sampled (by tParam or ClosestPoint); if worldUpSpline
-    // is nullopt, +Y is used as up (falling back to +Z when nearly collinear with tangent).
+    // is nullopt, +Y is used as up (falling back to +Z or +X when nearly collinear with tangent).
     // Returns orthonormal frames along adaptive samples in the given coordinate system.
+    // Returns Status::InvalidSpline if the spline is Invalid or Degenerate (or if worldUpSpline is Invalid)
     std::expected<std::vector<TangentBasisEx>, CatmullRomSpline::Status>
         CatmullRomSpline::adaptiveBasisesByWorldUp(
         const double tolerance,
@@ -3291,6 +3695,24 @@ namespace Cgr
         const std::optional<std::reference_wrapper<const CatmullRomSpline>>& worldUpSpline,
         const CoordinateSystem system) const&
     {
+        if (state_ == State::Invalid || state_ == State::Degenerate) {
+            return std::unexpected{ Status::InvalidSpline };
+        }
+
+        if (system != CoordinateSystem::LeftHanded && system != CoordinateSystem::RightHanded) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
+        if (orientation != BasisesWorldUpOrientation::tParam &&
+            orientation != BasisesWorldUpOrientation::ClosestPoint)
+        {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
+        if (worldUpSpline && worldUpSpline->get().state() == State::Invalid) {
+            return std::unexpected{ Status::InvalidSpline };
+        }
+
         const auto samples = adaptiveSample(tolerance, cameraLod);
         if (!samples) {
             return std::unexpected{ samples.error() };
@@ -3307,7 +3729,7 @@ namespace Cgr
         basises.reserve(numSamples);
 
         for (std::size_t i{ 0 }; i < numSamples; ++i) {
-            const auto tangent = tangentByParameter(sampleList[i].tParam);
+            const auto tangent = tangentByParameter(sampleList[i].tParam, true);
             if (!tangent) {
                 return std::unexpected{ tangent.error() };
             }
@@ -3358,6 +3780,9 @@ namespace Cgr
 
             if (std::abs(currTangent->dot(up)) > 0.999) {
                 up = { 0.0, 0.0, 1.0 };
+                if (std::abs(currTangent->dot(up)) > 0.999) {
+                    up = { 1.0, 0.0, 0.0 };
+                }
             }
 
             Vector3D binormal;
@@ -3403,10 +3828,12 @@ namespace Cgr
         return basises;
     }
 
+    // Returns the current lifecycle state of the spline (Valid, Degenerate, or Invalid)
     CatmullRomSpline::State CatmullRomSpline::state() const& noexcept {
         return state_;
     }
 
+    // Returns true if the active control points contain consecutive duplicates, or false otherwise.
     std::expected<bool, CatmullRomSpline::Status> 
         CatmullRomSpline::hasDuplicatedPoints() const& noexcept
     {
