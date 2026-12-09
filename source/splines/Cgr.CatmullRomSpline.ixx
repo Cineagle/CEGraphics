@@ -1800,8 +1800,6 @@ namespace Cgr
         }
 
         return nextIndex;
-
-       //return clampedT < half ? *segmentIndex : *segmentIndex + 1;
     }
 
     // length is assumed to be in the range >= 0.0 (up to total spline length). 
