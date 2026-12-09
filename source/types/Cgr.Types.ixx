@@ -18,6 +18,7 @@ export namespace Cgr
         double distanceTo(const Point3D& other) const noexcept;
         constexpr double distanceSquared(const Point3D& other) const noexcept;
         constexpr Point3D midpoint(const Point3D& other) const noexcept;
+        bool isNear(const Point3D& other, const double epsilon = 1e-9) const noexcept;
 
         constexpr bool operator==(const Point3D& other) const noexcept;
         constexpr bool operator!=(const Point3D& other) const noexcept;
@@ -186,6 +187,17 @@ namespace Cgr
             y * 0.5 + other.y * 0.5,
             z * 0.5 + other.z * 0.5
         };
+    }
+
+    bool Point3D::isNear(const Point3D& other, const double epsilon) const noexcept {
+        if (!isFinite() || !other.isFinite() || !std::isfinite(epsilon) || epsilon < 0.0) {
+            return false;
+        }
+
+        return
+            (std::abs(x - other.x)) <= epsilon &&
+            (std::abs(y - other.y)) <= epsilon &&
+            (std::abs(z - other.z)) <= epsilon ;
     }
 
     constexpr bool Point3D::operator==(const Point3D& other) const noexcept {

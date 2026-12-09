@@ -214,6 +214,10 @@ export namespace Cgr
             const CoordinateSystem system = CoordinateSystem::LeftHanded) const&;
 
         State state() const& noexcept;
+        bool valid() const& noexcept;
+        bool degenerate() const& noexcept;
+        bool invalid() const& noexcept;
+
         std::expected<bool, Status> hasDuplicatedPoints() const& noexcept;
     private:
         Status extrapolate(const Boundary boundary, const Extrapolation extrapolation)&;
@@ -3831,6 +3835,18 @@ namespace Cgr
     // Returns the current lifecycle state of the spline (Valid, Degenerate, or Invalid)
     CatmullRomSpline::State CatmullRomSpline::state() const& noexcept {
         return state_;
+    }
+
+    bool CatmullRomSpline::valid() const& noexcept {
+        return state_ == State::Valid;
+    }
+
+    bool CatmullRomSpline::degenerate() const& noexcept {
+        return state_ == State::Degenerate;
+    }
+
+    bool CatmullRomSpline::invalid() const& noexcept {
+        return state_ == State::Invalid;
     }
 
     // Returns true if the active control points contain consecutive duplicates, or false otherwise.
