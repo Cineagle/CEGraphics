@@ -13,16 +13,39 @@ export namespace Cgr
 
     class CatmullRomSpline {
     public:
-        enum class Extrapolation { Auto, Manual };
-        enum class Boundary { Opened, Closed };
-        enum class State { Valid, Invalid, Degenerate };
-        enum class [[nodiscard]]  Status { Success, InvalidParam, InvalidLength,
-            InvalidBoundingBox, InvalidArg, InvalidSpline, InvalidCalculation, Error };
+        enum class [[nodiscard]] Status {
+            Success,
+            InvalidParam,
+            InvalidLength,
+            InvalidBoundingBox,
+            InvalidArg,
+            InvalidSpline,
+            InvalidCalculation,
+            Error
+        };
+
+        enum class [[nodiscard]] State { Valid, Invalid, Degenerate };
+        enum class [[nodiscard]] Extrapolation { Auto, Manual };
+        enum class [[nodiscard]] Boundary { Opened, Closed };
+        enum class [[nodiscard]] Duplication { Allow, Disallow };
+    public:
+        CatmullRomSpline() noexcept = default;
+
+        explicit CatmullRomSpline(
+            ForwardedAs<std::vector<Point3D>> auto&& points,
+            const Boundary boundary = Boundary::Opened,
+            const Extrapolation extrapolation = Extrapolation::Auto);
     public:
         Status setPoints(
             ForwardedAs<std::vector<Point3D>> auto&& points,
             const Boundary boundary = Boundary::Opened,
             const Extrapolation extrapolation = Extrapolation::Auto)&;
+
+        [[nodiscard]] State state() const& noexcept;
+        [[nodiscard]] bool isValid() const& noexcept;
+        [[nodiscard]] bool isDegenerate() const& noexcept;
+        [[nodiscard]] bool isInvalid() const& noexcept;
+        std::expected<bool, Status> hasDuplicatedPoints() const& noexcept;
 
         Status pushPointFront(const Point3D& point)&;
         Status pushPointBack(const Point3D& point)&;
@@ -118,7 +141,7 @@ export namespace Cgr
         std::expected<std::vector<ParamLengthRatio>, Status> paramsLengthsRatios(
             const Duplication duplication = Duplication::Disallow) const&;
         
-        std::expected<double, Status> length() const& noexcept;
+        std::expected<double, Status> totalLength() const& noexcept;
 
         std::expected<double, Status> lengthByPointIndex(
             const std::size_t pointIndex,
@@ -212,13 +235,6 @@ export namespace Cgr
             const BasisesWorldUpOrientation orientation = BasisesWorldUpOrientation::tParam,
             const std::optional<std::reference_wrapper<const CatmullRomSpline>>& worldUpSpline = std::nullopt,
             const CoordinateSystem system = CoordinateSystem::LeftHanded) const&;
-
-        State state() const& noexcept;
-        bool valid() const& noexcept;
-        bool degenerate() const& noexcept;
-        bool invalid() const& noexcept;
-
-        std::expected<bool, Status> hasDuplicatedPoints() const& noexcept;
     private:
         Status extrapolate(const Boundary boundary, const Extrapolation extrapolation)&;
         Status parameterize()&;
@@ -253,7 +269,7 @@ export namespace Cgr
             const double tolerance,
             const std::size_t currentDepth) const&;
 
-        double calculateSegmentTolerance(
+        [[nodiscard]] double calculateSegmentTolerance(
             const double baseTolerance,
             const BoundingBox3D& segmentBox,
             const CameraLodSettings& cameraLod) const&;
@@ -288,14 +304,21 @@ export namespace Cgr
 
 namespace Cgr
 {
+    CatmullRomSpline::CatmullRomSpline(
+        ForwardedAs<std::vector<Point3D>> auto&& points,
+        const Boundary boundary,
+        const Extrapolation extrapolation) 
+    {
+        setPoints(std::forward<decltype(points)>(points), boundary, extrapolation);
+    }
+
     // Sets the control points and builds the centripetal Catmull-Rom spline.
     //
     // Minimum input point requirements:
     // - Opened + Auto: at least 2 actual points.
     // - Opened + Manual: at least 4 points (first and last act as guide/control points,
     //   while the inner points define the actual spline path).
-    // - Closed (Auto or Manual): at least 3 actual points (extrapolation mode is ignored;
-    //   the spline is always closed automatically).
+    // - Closed (Auto or Manual): at least 3 actual points.
     //
     // Extrapolation & boundary handling:
     // - Opened + Auto: automatically extrapolates virtual guide points at both ends
@@ -310,7 +333,7 @@ namespace Cgr
     // - Consecutive duplicate actual points are collapsed internally while preserving
     //   parameter and arc-length mappings for all input indices.
     // - If all actual points collapse into a single unique point, the spline enters
-    //   the State::Degenerate state (zero length, evaluating to that single point).
+    //   the State::Degenerate state (zero total length, evaluating to that single point).
     CatmullRomSpline::Status CatmullRomSpline::setPoints(
         ForwardedAs<std::vector<Point3D>> auto&& points,
         const Boundary boundary,
@@ -505,8 +528,8 @@ namespace Cgr
         return Status::Success;
     }
 
-    // Adds or updates the phantom endpoint control points needed to evaluate the boundary
-    // segments according to the given boundary and extrapolation modes.
+    // Adds or updates the phantom endpoint control points needed to evaluate the
+    // boundary segments according to the given boundary and extrapolation modes.
     CatmullRomSpline::Status CatmullRomSpline::extrapolate(
         const Boundary boundary,
         const Extrapolation extrapolation)& 
@@ -580,8 +603,9 @@ namespace Cgr
         }
     }
 
-    // Computes centripetal knot parameterization (alpha = 0.5, step = sqrt(distance)) and
-    // normalizes the parameters so the active spline domain (excluding phantom points) spans [0.0, 1.0].
+    // Computes centripetal knot parameterization (alpha = 0.5, step = sqrt(distance))
+    // and normalizes the parameters so the active spline domain (excluding phantom
+    // points) spans [0.0, 1.0].
     CatmullRomSpline::Status CatmullRomSpline::parameterize()& {
         assert(
             points_.size() >= 4 && 
@@ -643,8 +667,9 @@ namespace Cgr
         return Status::Success;
     }
 
-    // Computes the arc length of each active segment via numerical integration and builds
-    // a prefix-sum table (lengths_) of cumulative arc lengths along the spline.
+    // Computes the arc length of each active segment via numerical integration and builds 
+    // prefix-sum tables (lengths_ and lengthsRatios_) of cumulative arc lengths and 
+    // normalized ratios for both unique and duplicated inputs.
     CatmullRomSpline::Status CatmullRomSpline::calculateLength()& {
         assert(
             points_.size() >= 4 &&
@@ -686,6 +711,7 @@ namespace Cgr
         totalLength_ = lengths_.back();
 
         const auto lengthInverse = 1.0 / totalLength_;
+        lengthsRatios_.reserve(lengths_.size());
         for (const auto length : lengths_) {
             lengthsRatios_.push_back(length * lengthInverse);
         }
@@ -742,7 +768,8 @@ namespace Cgr
         assert(
             std::isfinite(localT) && 
             localT >= 0.0 && 
-            localT <= 1.0 && "localT must be finite and within [0.0, 1.0]");
+            localT <= 1.0 &&
+            "localT must be finite and within [0.0, 1.0]");
 
         static constexpr std::array<double, 5> nodes{
             0.0469100770306680,
@@ -1194,8 +1221,38 @@ namespace Cgr
         assert(totalBoundingBox_.isValid() && "Total bounding box must be valid");
     }
 
+    // Returns the current lifecycle state of the spline (Valid, Degenerate, or Invalid)
+    CatmullRomSpline::State CatmullRomSpline::state() const& noexcept {
+        return state_;
+    }
+
+    bool CatmullRomSpline::isValid() const& noexcept {
+        return state_ == State::Valid;
+    }
+
+    bool CatmullRomSpline::isDegenerate() const& noexcept {
+        return state_ == State::Degenerate;
+    }
+
+    bool CatmullRomSpline::isInvalid() const& noexcept {
+        return state_ == State::Invalid;
+    }
+
+    // Returns true if the active control points contain consecutive duplicates, 
+    // or false otherwise.
+    std::expected<bool, CatmullRomSpline::Status>
+        CatmullRomSpline::hasDuplicatedPoints() const& noexcept
+    {
+        if (state_ == State::Invalid) {
+            return std::unexpected{ Status::InvalidSpline };
+        }
+
+        return hasDuplicatedPoints_;
+    }
+
     // Prepends a finite 3D control point to the start of the active spline path 
-    // (preserving the leading guide point in Opened + Manual mode)
+    // (preserving the leading guide point in Opened + Manual mode) and 
+    // rebuilds the spline.
     CatmullRomSpline::Status CatmullRomSpline::pushPointFront(const Point3D& point)& {
         if (state_ == State::Invalid) {
             return Status::InvalidSpline;
@@ -1217,7 +1274,8 @@ namespace Cgr
     }
 
     // Appends a finite 3D control point to the end of the active spline path 
-    // (preserving the trailing guide point in Opened + Manual mode)
+    // (preserving the trailing guide point in Opened + Manual mode) and 
+    // rebuilds the spline.
     CatmullRomSpline::Status CatmullRomSpline::pushPointBack(const Point3D& point)& {
         if (state_ == State::Invalid) {
             return Status::InvalidSpline;
@@ -1239,8 +1297,9 @@ namespace Cgr
         return setPoints(std::move(updated), boundary_, extrapolation_);
     }
 
-    // pointIndex starts from 0 (in the actual control points list, including duplicates) and is
-    // clamped to the valid range. Inserts the given finite point immediately before that index.
+    // pointIndex starts from 0 (in the actual control points list, including
+    // duplicates) and is clamped to the valid range. Inserts the given finite
+    // point immediately before that index.
     CatmullRomSpline::Status CatmullRomSpline::insertPointBeforePointIndex(
         const std::size_t pointIndex, 
         const Point3D& point)&
@@ -1270,8 +1329,9 @@ namespace Cgr
         return setPoints(std::move(updated), boundary_, extrapolation_);
     }
 
-    // pointIndex starts from 0 (in the actual control points list, including duplicates) and is
-    // clamped to the valid range. Inserts the given finite point immediately after that index.
+    // pointIndex starts from 0 (in the actual control points list, including
+    // duplicates) and is clamped to the valid range. Inserts the given finite
+    // point immediately after that index.
     CatmullRomSpline::Status CatmullRomSpline::insertPointAfterPointIndex(
         const std::size_t pointIndex,
         const Point3D& point)&
@@ -1408,10 +1468,11 @@ namespace Cgr
         return insertPointAtLength(*length, point);
     }
 
-    // targetPoint must be a finite 3D point and is used to find the closest point on the spline.
-    // If the point parameter is nullopt, then that closest point on the spline will be inserted 
-    // between the points that surround it. Otherwise, the given point will be inserted there.
-    // If the spline is in State::Degenerate, the point is appended to the end of the active points list.
+    // targetPoint must be a finite 3D point and is used to find the closest point
+    // on the spline. If the point parameter is nullopt, then that closest point on
+    // the spline will be inserted between the points that surround it. Otherwise,
+    // the given point will be inserted there. If the spline is in State::Degenerate,
+    // the point is appended to the end of the active points list.
     CatmullRomSpline::Status CatmullRomSpline::insertPointAtClosestPoint(
         const Point3D& targetPoint, 
         const std::optional<Point3D>& point)&
@@ -1424,11 +1485,12 @@ namespace Cgr
         return insertPointAtParameter(*globalT, point);
     }
 
-    // segmentIndex starts from 0 and is assumed to be in the valid segment range. A value out of
-    // that range will be clamped to that range. If the point parameter is nullopt, then the midpoint
-    // of the given segment will be found and inserted between its endpoints. Otherwise, the given
-    // point will be inserted there. If the spline is in State::Degenerate, the point is appended
-    // to the end of the active points list.
+    // segmentIndex starts from 0 and is assumed to be in the valid segment range.
+    // A value out of that range will be clamped to that range. If the point parameter
+    // is nullopt, then the midpoint of the given segment will be found and inserted
+    // between its endpoints. Otherwise, the given point will be inserted there. If
+    // the spline is in State::Degenerate, the point is appended to the end of the
+    // active points list.
     CatmullRomSpline::Status CatmullRomSpline::insertPointAtSegmentIndex(
         const std::size_t segmentIndex,
         const std::optional<Point3D>& point)&
@@ -1530,9 +1592,10 @@ namespace Cgr
         return setPoints(std::move(updated), boundary_, extrapolation_);
     }
 
-    // pointIndex starts from 0 and is assumed to be in the valid point range. A value out of
-    // that range will be clamped to that range. The point at the given index will be removed
-    // (requires enough remaining points to keep the spline valid).
+    // pointIndex starts from 0 and is assumed to be in the valid point range.
+    // A value out of that range will be clamped to that range. The point
+    // at the given index will be removed (requires enough remaining points
+    // to keep the spline valid).
     CatmullRomSpline::Status CatmullRomSpline::removePoint(const std::size_t pointIndex)& {
         const auto count = pointsCount(Duplication::Allow);
         if (!count) {
@@ -1553,8 +1616,8 @@ namespace Cgr
         return setPoints(std::move(updated), boundary_, extrapolation_);
     }
 
-    // Reverses the order of control points (including manual guide points if present) and
-    // rebuilds the spline.
+    // Reverses the order of control points (including manual guide
+    // points if present) and rebuilds the spline.
     CatmullRomSpline::Status CatmullRomSpline::reverse()& {
         if (state_ == State::Invalid) {
             return Status::InvalidSpline;
@@ -1601,8 +1664,8 @@ namespace Cgr
             updated.assign(rawPoints_.begin() + 1, rawPoints_.end() - 1);
         }
         else if (boundary_ == Boundary::Closed &&
-            boundary == Boundary::Opened &&
-            extrapolation_ == Extrapolation::Manual)
+            extrapolation_ == Extrapolation::Manual &&
+            boundary == Boundary::Opened)
         {
             updated.reserve(rawPoints_.size() + 2);
             updated.push_back(rawPoints_.front());
@@ -1616,9 +1679,9 @@ namespace Cgr
         return setPoints(std::move(updated), boundary, extrapolation_);
     }
 
-    // Returns the number of active control points (excluding internal phantom guide points),
-    // either including consecutive duplicates (Duplication::Allow) or unique points only
-    // (Duplication::Disallow).
+    // Returns the number of active control points (excluding internal phantom guide points
+    // and the wrap-around closing point for closed splines), either including consecutive
+    // duplicates (Duplication::Allow) or unique points only (Duplication::Disallow).
     std::expected<std::size_t, CatmullRomSpline::Status> 
         CatmullRomSpline::pointsCount(const Duplication duplication) const& noexcept
     {
@@ -1648,45 +1711,24 @@ namespace Cgr
         }
     }
 
-    // Returns a copy of the active control points (excluding internal phantom guide points),
-    // either including consecutive duplicates (Duplication::Allow) or unique points only
-    // (Duplication::Disallow).
-    std::expected<std::vector<Point3D>, CatmullRomSpline::Status> 
+    // Returns a copy of the active control points (excluding internal phantom guide points
+    // and the wrap-around closing point for closed splines), either including consecutive 
+    // duplicates (Duplication::Allow) or unique points only (Duplication::Disallow).
+    std::expected<std::vector<Point3D>, CatmullRomSpline::Status>
         CatmullRomSpline::points(const Duplication duplication) const&
     {
-        if (duplication != Duplication::Allow && duplication != Duplication::Disallow) {
-            return std::unexpected{ Status::InvalidArg };
+        const auto view = pointsView(duplication);
+        if (!view) {
+            return std::unexpected{ view.error() };
         }
 
-        if (state_ == State::Invalid) {
-            return std::unexpected{ Status::InvalidSpline };
-        }
-
-        if (duplication == Duplication::Allow) {
-            if (boundary_ == Boundary::Opened && extrapolation_ == Extrapolation::Manual) {
-                return std::vector<Point3D>{ rawPoints_.begin() + 1, rawPoints_.end() - 1 };
-            }
-
-            return rawPoints_;
-        }
-
-        if (state_ == State::Degenerate) {
-            return points_;
-        }
-
-        switch (boundary_) {
-        case Boundary::Opened:
-            return std::vector<Point3D>{ points_.begin() + 1, points_.end() - 1 };
-        case Boundary::Closed:
-            return std::vector<Point3D>{ points_.begin() + 1, points_.end() - 2 };
-        default:
-            return std::unexpected{ Status::InvalidSpline };
-        }
+        return std::vector<Point3D>{ view->begin(), view->end() };
     }
 
-    // Returns a non-owning view of the active control points (excluding internal phantom guide
-    // points), either including consecutive duplicates (Duplication::Allow) or unique points only
-    // (Duplication::Disallow). Valid until the spline is next modified.
+    // Returns a non-owning view of the active control points (excluding internal
+    // phantom guide points and the  wrap-around closing point for closed splines),
+    // either including consecutive duplicates (Duplication::Allow) or unique points
+    // only (Duplication::Disallow). Valid until the spline is next modified.
     std::expected<std::span<const Point3D>, CatmullRomSpline::Status>
         CatmullRomSpline::pointsView(const Duplication duplication) const& noexcept
     {
@@ -1760,8 +1802,8 @@ namespace Cgr
     }
 
     // tParam is assumed to be in the range 0.0 - 1.0. A value out of that range will be clamped to
-    // that range. Returns the index (starting from 0) of the control point closest in parameter
-    // to the given tParam.
+    // that range. Returns the index (starting from 0) of the unique control point closest in
+    // parameter to the given tParam.
     std::expected<std::size_t, CatmullRomSpline::Status> CatmullRomSpline::pointIndexByParameter(
         const double tParam) const&
     {
@@ -1873,7 +1915,7 @@ namespace Cgr
         }
 
         if (state_ == State::Degenerate) {
-            return std::vector<ParamPoint>{ { points_.front(), 0.0 } };
+            return std::vector<ParamPoint>{ { 0.0, points_.front() } };
         }
 
         const auto clampedTolerance = std::max(tolerance, 1e-6);
@@ -1881,7 +1923,7 @@ namespace Cgr
 
         std::vector<ParamPoint> points;
         points.reserve(numSegments * 2 + 1);
-        points.emplace_back(points_[1], 0.0);
+        points.emplace_back(0.0, points_[1]);
 
         for (std::size_t segmentIndex{ 1 }; segmentIndex <= numSegments; ++segmentIndex) {
             const auto& pA = points_[segmentIndex];
@@ -1943,19 +1985,19 @@ namespace Cgr
         static constexpr std::size_t maxRecursionDepth{ 16 };
 
         if (currentDepth >= maxRecursionDepth) {
-            points.emplace_back(pB, tB);
+            points.emplace_back(tB, pB);
             return;
         }
 
         const auto tM = tA * 0.5 + tB * 0.5;
         if (tM <= tA || tM >= tB) {
-            points.emplace_back(pB, tB);
+            points.emplace_back(tB, pB);
             return;
         }
 
         const auto middle = interpolate(segmentIndex, tM);
         if (!middle || !middle->isFinite()) {
-            points.emplace_back(pB, tB);
+            points.emplace_back(tB, pB);
             return;
         }
 
@@ -1968,7 +2010,7 @@ namespace Cgr
             adaptiveSample(segmentIndex, pM, pB, tM, tB, points, tolerance, currentDepth + 1);
         }
         else {
-            points.emplace_back(pB, tB);
+            points.emplace_back(tB, pB);
         }
     }
 
@@ -2003,8 +2045,10 @@ namespace Cgr
             std::numeric_limits<double>::max());
     }
 
-    // pointIndex starts from 0 and is assumed to be in the valid point range. A value out of
-    // that range will be clamped to that range. Returns the control point at the given index.
+    // pointIndex starts from 0 and is assumed to be in the valid point range (either
+    // including consecutive duplicates with Duplication::Allow or unique point only
+    // with Duplication::Disallow).A value out of that range will be clamped to that
+    // range. Returns the control point at the given index.
     std::expected<Point3D, CatmullRomSpline::Status> CatmullRomSpline::pointByPointIndex(
         const std::size_t pointIndex,
         const Duplication duplication) const&
@@ -2036,8 +2080,9 @@ namespace Cgr
         return points_[clampedIndex + 1];
     }
 
-    // tParam is assumed to be in the range 0.0 - 1.0. A value out of that range will be clamped to
-    // that range. Returns the interpolated point on the spline at the given tParam.
+    // tParam is assumed to be in the range 0.0 - 1.0. A value out of that range will
+    // be clamped to that range. Returns the interpolated point on the spline at the
+    // given tParam.
     std::expected<Point3D, CatmullRomSpline::Status> CatmullRomSpline::pointByParameter(
         const double tParam) const&
     {
@@ -2132,8 +2177,9 @@ namespace Cgr
         return c;
     }
 
-    // length is assumed to be in the range >= 0.0 (up to total spline length). A value out of that
-    // range will be clamped to that range. Returns the interpolated point on the spline at the given length.
+    // length is assumed to be in the range >= 0.0 (up to total spline length).
+    // A value out of that range will be clamped to that range. Returns the interpolated
+    // point on the spline at the given length.
     std::expected<Point3D, CatmullRomSpline::Status> CatmullRomSpline::pointByLength(
         const double length) const&
     {
@@ -2194,10 +2240,11 @@ namespace Cgr
             return std::unexpected{ point.error() };
         }
 
-        return ParamPoint{ *point, *globalT };
+        return ParamPoint{ *globalT, *point };
     }
 
-    // Returns the number of valid spline segments (excluding internal extrapolated control points).
+    // Returns the number of valid spline segments (excluding internal extrapolated
+    // control points).
     std::expected<std::size_t, CatmullRomSpline::Status>
         CatmullRomSpline::segmentsCount() const& noexcept
     {
@@ -2206,14 +2253,15 @@ namespace Cgr
         }
 
         if (state_ == State::Degenerate) {
-            return std::size_t{ 0 };
+            return 0;
         }
 
         return points_.size() - 3;
     }
 
-    // tParam is assumed to be in the range 0.0 - 1.0. A value out of that range will be clamped to
-    // that range. Returns the index (starting from 0) of the segment containing the given tParam.
+    // tParam is assumed to be in the range 0.0 - 1.0. A value out of that range will
+    // be clamped to that range. Returns the index (starting from 0) of the segment
+    // containing the given tParam.
     std::expected<std::size_t, CatmullRomSpline::Status> CatmullRomSpline::segmentIndexByParameter(
         const double tParam) const&
     {
@@ -2244,9 +2292,9 @@ namespace Cgr
         return std::min(index, lastSegmentIndex);
     }
 
-    // length is assumed to be in the range >= 0.0 (up to total spline length). A value out of that
-    // range will be clamped to that range. Returns the index (starting from 0) of the segment
-    // containing the given length.
+    // length is assumed to be in the range >= 0.0 (up to total spline length). A value
+    // out of that range will be clamped to that range. Returns the index (starting from 0)
+    // of the segment containing the given length.
     std::expected<std::size_t, CatmullRomSpline::Status> CatmullRomSpline::segmentIndexByLength(
         const double length) const&
     {
@@ -2306,9 +2354,11 @@ namespace Cgr
         return segmentIndexByParameter(*globalT);
     }
 
-    // pointIndex starts from 0 and is assumed to be in the valid point range. A value out of
-    // that range will be clamped to that range. Returns the parameter (in the range 0.0 - 1.0)
-    // corresponding to the control point at the given index.
+    // pointIndex starts from 0 and is assumed to be in the valid point range (either
+    // including consecutive duplicates with Duplication::Allow or unique points only
+    // with Duplication::Disallow). A value out of that range will be clamped to that range.
+    // Returns the parameter (in the range 0.0 - 1.0) corresponding to the control point at
+    // the given index.
     std::expected<double, CatmullRomSpline::Status> CatmullRomSpline::parameterByPointIndex(
         const std::size_t pointIndex,
         const Duplication duplication) const&
@@ -2335,9 +2385,9 @@ namespace Cgr
         return params_[clampedIndex + 1];
     }
 
-    // length is assumed to be in the range >= 0.0 (up to total spline length). A value out of that
-    // range will be clamped to that range. Returns the parameter (in the range 0.0 - 1.0)
-    // corresponding to the given length along the spline.
+    // length is assumed to be in the range >= 0.0 (up to total spline length).
+    // A value out of that range will be clamped to that range. Returns the parameter
+    // (in the range 0.0 - 1.0) corresponding to the given length along the spline.
     std::expected<double, CatmullRomSpline::Status> CatmullRomSpline::parameterByLength(
         const double length) const&
     {
@@ -2685,9 +2735,10 @@ namespace Cgr
     }
 
     // Returns the normalized knot parameters (in the range 0.0 - 1.0) for the 
-    // active control points (excluding internal phantom guide points), either
-    // including consecutive duplicates (Duplication::Allow) or unique points 
-    // only (Duplication::Disallow).
+    // active control points (excluding internal phantom guide points and the 
+    // wrap-around closing point for closed splines), either including 
+    // consecutive duplicates (Duplication::Allow) or unique points only 
+    // (Duplication::Disallow).
     std::expected<std::vector<double>, CatmullRomSpline::Status>
         CatmullRomSpline::params(const Duplication duplication) const&
     {
@@ -2712,15 +2763,15 @@ namespace Cgr
             return std::vector<double>{ params_.begin() + 1, params_.end() - 1 };
         case Boundary::Closed:
             return std::vector<double>{ params_.begin() + 1, params_.end() - 2 };
+        default:
+            return std::unexpected{ Status::InvalidSpline };
         }
-
-        return std::unexpected{ Status::InvalidSpline };
     }
 
     // Returns the cumulative arc lengths from the start of the spline to each 
-    // active control point (excluding internal phantom guide points), either
-    // including consecutive duplicates (Duplication::Allow) or unique points 
-    // only (Duplication::Disallow).
+    // active control point (excluding internal phantom guide points and the
+    // wrap-around closing point for closed splines), either including consecutive
+    // duplicates (Duplication::Allow) or unique points only (Duplication::Disallow).
     std::expected<std::vector<double>, CatmullRomSpline::Status> CatmullRomSpline::lengths(
         const Duplication duplication) const&
     {
@@ -2736,13 +2787,20 @@ namespace Cgr
             return lengthsDuplicated_;
         }
 
-        return lengths_;
+        switch (boundary_) {
+        case Boundary::Opened:
+            return lengths_;
+        case Boundary::Closed:
+            return std::vector<double>{ lengths_.begin(), lengths_.end() - 1 };
+        default:
+            return std::unexpected{ Status::InvalidSpline };
+        }
     }
 
     // Returns the normalized cumulative arc-length ratios (in the range 0.0 - 1.0) 
-    // for each active control point (excluding internal phantom guide points), 
-    // either including consecutive duplicates (Duplication::Allow) or unique points 
-    // only (Duplication::Disallow).
+    // for each active control point (excluding internal phantom guide points and the 
+    // wrap-around closing point for closed splines), either including consecutive 
+    // duplicates (Duplication::Allow) or unique points only (Duplication::Disallow).
     std::expected<std::vector<double>, CatmullRomSpline::Status>
         CatmullRomSpline::lengthsRatios(const Duplication duplication) const&
     {
@@ -2758,13 +2816,21 @@ namespace Cgr
             return lengthsRatiosDuplicated_;
         }
 
-        return lengthsRatios_;
+        switch (boundary_) {
+        case Boundary::Opened:
+            return lengthsRatios_;
+        case Boundary::Closed:
+            return std::vector<double>{ lengthsRatios_.begin(), lengthsRatios_.end() - 1 };
+        default:
+            return std::unexpected{ Status::InvalidSpline };
+        }
     }
 
     // Returns combined tuples of normalized parameter, cumulative arc length,
-    // and length ratio for each active control point (excluding internal phantom 
-    // guide points), either including consecutive duplicates (Duplication::Allow) 
-    // or unique points only (Duplication::Disallow).
+    // and length ratio for each active control point (excluding internal phantom
+    // guide points and the wrap-around closing point for closed splines), either
+    // including consecutive duplicates (Duplication::Allow) or unique points only
+    // (Duplication::Disallow).
     std::expected<std::vector<ParamLengthRatio>, CatmullRomSpline::Status>
         CatmullRomSpline::paramsLengthsRatios(const Duplication duplication) const&
     {
@@ -2818,7 +2884,7 @@ namespace Cgr
     // Returns the total arc length of the spline (or 0.0 if the spline is 
     // in State::Degenerate).
     std::expected<double, CatmullRomSpline::Status>
-        CatmullRomSpline::length() const& noexcept
+        CatmullRomSpline::totalLength() const& noexcept
     {
         if (state_ == State::Invalid) {
             return std::unexpected{ Status::InvalidSpline };
@@ -2827,9 +2893,11 @@ namespace Cgr
         return totalLength_;
     }
 
-    // pointIndex starts from 0 and is assumed to be in the valid point range. A value out of
-    // that range will be clamped to that range. Returns the cumulative length along the spline
-    // from the start to the control point at the given index.
+    // pointIndex starts from 0 and is assumed to be in the valid point range (either
+    // including consecutive duplicates with Duplication::Allow or unique rotations only
+    // with Duplication::Disallow). A value out of that range will be clamped to that range.
+    // Returns the cumulative length along the spline from the start to the control point
+    // at the given index.
     std::expected<double, CatmullRomSpline::Status> CatmullRomSpline::lengthByPointIndex(
         const std::size_t pointIndex,
         const Duplication duplication) const&
@@ -2852,8 +2920,9 @@ namespace Cgr
         return lengths_[clampedIndex];
     }
 
-    // tParam is assumed to be in the range 0.0 - 1.0. A value out of that range will be clamped to
-    // that range. Returns the cumulative length along the spline from the start to the given tParam.
+    // tParam is assumed to be in the range 0.0 - 1.0. A value out of that range will
+    // be clamped to that range. Returns the cumulative length along the spline from
+    // the start to the given tParam.
     std::expected<double, CatmullRomSpline::Status> CatmullRomSpline::lengthByParameter(
         const double tParam) const&
     {
@@ -2918,8 +2987,9 @@ namespace Cgr
         return std::clamp(totalAccumulatedLength, 0.0, totalLength_);
     }
 
-    // ratio is assumed to be in the range 0.0 - 1.0. A value out of that range will be clamped to
-    // that range. Returns the length along the spline corresponding to the given ratio.
+    // ratio is assumed to be in the range 0.0 - 1.0. A value out of that range will
+    // be clamped to that range. Returns the length along the spline corresponding
+    // to the given ratio.
     std::expected<double, CatmullRomSpline::Status> CatmullRomSpline::lengthByLengthRatio(
         const double ratio) const& 
     {
@@ -2941,9 +3011,10 @@ namespace Cgr
         return length;
     }
 
-    // length is assumed to be in the range >= 0.0 (up to total spline length). A value out of that
-    // range will be clamped to that range. Returns the normalized length ratio (in the range 0.0 - 1.0)
-    // corresponding to the given length along the spline.
+    // length is assumed to be in the range >= 0.0 (up to total spline length).
+    // A value out of that range will be clamped to that range. Returns the
+    // normalized length ratio (in the range 0.0 - 1.0) corresponding to the given
+    // length along the spline.
     std::expected<double, CatmullRomSpline::Status> CatmullRomSpline::lengthRatioByLength(
         const double length) const& 
     {
@@ -3408,7 +3479,7 @@ namespace Cgr
             return std::unexpected{ Status::InvalidArg };
         }
 
-        if (!basis.binormal.normalize()) {
+        if (basis.binormal.normalize() != Vector3D::Status::Success) {
             return std::unexpected{ Status::InvalidCalculation };
         }
 
@@ -3423,7 +3494,7 @@ namespace Cgr
             return std::unexpected{ Status::InvalidArg };
         }
 
-        if (!basis.normal.normalize()) {
+        if (basis.normal.normalize() != Vector3D::Status::Success) {
             return std::unexpected{ Status::InvalidCalculation };
         }
 
@@ -3527,7 +3598,7 @@ namespace Cgr
                     return std::unexpected{ Status::InvalidArg };
                 }
 
-                if (!result.normalize()) {
+                if (result.normalize() != Vector3D::Status::Success) {
                     return std::unexpected{ Status::InvalidCalculation };
                 }
 
@@ -3799,7 +3870,7 @@ namespace Cgr
                 return std::unexpected{ Status::InvalidArg };
             }
 
-            if (!binormal.normalize()) {
+            if (binormal.normalize() != Vector3D::Status::Success) {
                 return std::unexpected{ Status::InvalidCalculation };
             }
 
@@ -3815,7 +3886,7 @@ namespace Cgr
                 return std::unexpected{ Status::InvalidArg };
             }
 
-            if (!normal.normalize()) {
+            if (normal.normalize() != Vector3D::Status::Success) {
                 return std::unexpected{ Status::InvalidCalculation };
             }
 
@@ -3828,33 +3899,5 @@ namespace Cgr
         }
 
         return basises;
-    }
-
-    // Returns the current lifecycle state of the spline (Valid, Degenerate, or Invalid)
-    CatmullRomSpline::State CatmullRomSpline::state() const& noexcept {
-        return state_;
-    }
-
-    bool CatmullRomSpline::valid() const& noexcept {
-        return state_ == State::Valid;
-    }
-
-    bool CatmullRomSpline::degenerate() const& noexcept {
-        return state_ == State::Degenerate;
-    }
-
-    bool CatmullRomSpline::invalid() const& noexcept {
-        return state_ == State::Invalid;
-    }
-
-    // Returns true if the active control points contain consecutive duplicates, or false otherwise.
-    std::expected<bool, CatmullRomSpline::Status> 
-        CatmullRomSpline::hasDuplicatedPoints() const& noexcept
-    {
-        if (state_ == State::Invalid) {
-            return std::unexpected{ Status::InvalidSpline };
-        }
-
-        return hasDuplicatedPoints_;
     }
 }

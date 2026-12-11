@@ -144,6 +144,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="source\splines\Cgr.CatmullRomSpline.ixx" />
+    <ClCompile Include="source\splines\Cgr.SphericalCatmullRomSpline .ixx" />
     <ClCompile Include="source\types\Cgr.Meta.ixx" />
     <ClCompile Include="source\types\Cgr.Types.ixx" />
   </ItemGroup>

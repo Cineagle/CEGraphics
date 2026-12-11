@@ -25,6 +25,9 @@
     <ClCompile Include="source\types\Cgr.Meta.ixx">
       <Filter>source\types</Filter>
     </ClCompile>
+    <ClCompile Include="source\splines\Cgr.SphericalCatmullRomSpline .ixx">
+      <Filter>source\splines</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <Manifest Include="manifest.manifest" />

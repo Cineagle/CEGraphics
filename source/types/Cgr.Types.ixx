@@ -4,6 +4,9 @@ export import std;
 
 export namespace Cgr
 {
+    enum class BasisesWorldUpOrientation { tParam, ClosestPoint };
+    enum class CoordinateSystem { LeftHanded, RightHanded };
+
     class Vector3D;
 
 
@@ -14,23 +17,23 @@ export namespace Cgr
         constexpr Point3D() noexcept = default;
         constexpr Point3D(const double x, const double y, const double z) noexcept;
     public:
-        bool isFinite() const noexcept;
-        double distanceTo(const Point3D& other) const noexcept;
-        constexpr double distanceSquared(const Point3D& other) const noexcept;
-        constexpr Point3D midpoint(const Point3D& other) const noexcept;
-        bool isNear(const Point3D& other, const double epsilon = 1e-9) const noexcept;
+        [[nodiscard]] bool isFinite() const noexcept;
+        [[nodiscard]] bool isNear(const Point3D& other, const double epsilon = 1e-9) const noexcept;
+        [[nodiscard]] double distanceTo(const Point3D& other) const noexcept;
+        [[nodiscard]] constexpr double distanceSquared(const Point3D& other) const noexcept;
+        [[nodiscard]] constexpr Point3D midpoint(const Point3D& other) const noexcept;
 
-        constexpr bool operator==(const Point3D& other) const noexcept;
-        constexpr bool operator!=(const Point3D& other) const noexcept;
+        [[nodiscard]] constexpr bool operator==(const Point3D& other) const noexcept;
+        [[nodiscard]] constexpr bool operator!=(const Point3D& other) const noexcept;
 
-        constexpr Vector3D operator-(const Point3D& other) const noexcept;
-        constexpr Point3D operator+(const Vector3D& vec) const noexcept;
+        [[nodiscard]] constexpr Vector3D operator-(const Point3D& other) const noexcept;
+        [[nodiscard]] constexpr Point3D operator+(const Vector3D& vec) const noexcept;
 
-        constexpr Point3D operator*(const double scalar) const noexcept;
+        [[nodiscard]] constexpr Point3D operator*(const double scalar) const noexcept;
         std::expected<Point3D, Point3D::Status> operator/(const double scalar) const noexcept;
-        constexpr Point3D operator-() const noexcept;
+        [[nodiscard]] constexpr Point3D operator-() const noexcept;
 
-        constexpr operator Vector3D() const noexcept;
+        [[nodiscard]] constexpr operator Vector3D() const noexcept;
     public:
         double x{};
         double y{};
@@ -45,26 +48,27 @@ export namespace Cgr
         constexpr Vector3D() noexcept = default;
         constexpr Vector3D(const double x, const double y, const double z) noexcept;
     public:
-        bool isFinite() const noexcept;
-        double magnitude() const noexcept;
-        constexpr double magnitudeSquared() const noexcept;
-        constexpr double dot(const Vector3D& other) const noexcept;
-        constexpr Vector3D cross(const Vector3D& other) const noexcept;
-        bool normalize() noexcept;
+        [[nodiscard]] bool isFinite() const noexcept;
+        [[nodiscard]] bool isNear(const Vector3D& other, const double epsilon = 1e-9) const noexcept;
+        [[nodiscard]] double magnitude() const noexcept;
+        [[nodiscard]] constexpr double magnitudeSquared() const noexcept;
+        [[nodiscard]] constexpr double dot(const Vector3D& other) const noexcept;
+        [[nodiscard]] constexpr Vector3D cross(const Vector3D& other) const noexcept;
+        Status normalize() noexcept;
         std::expected<Vector3D, Status> normalized() const noexcept;
 
-        constexpr bool operator==(const Vector3D& other) const noexcept;
-        constexpr bool operator!=(const Vector3D& other) const noexcept;
+        [[nodiscard]] constexpr bool operator==(const Vector3D& other) const noexcept;
+        [[nodiscard]] constexpr bool operator!=(const Vector3D& other) const noexcept;
 
-        constexpr Vector3D operator-(const Vector3D& other) const noexcept;
-        constexpr Vector3D operator+(const Vector3D& other) const noexcept;
-        constexpr Vector3D operator+(const Point3D& point) const noexcept;
+        [[nodiscard]] constexpr Vector3D operator-(const Vector3D& other) const noexcept;
+        [[nodiscard]] constexpr Vector3D operator+(const Vector3D& other) const noexcept;
+        [[nodiscard]] constexpr Vector3D operator+(const Point3D& point) const noexcept;
 
-        constexpr Vector3D operator*(const double scalar) const noexcept;
+        [[nodiscard]] constexpr Vector3D operator*(const double scalar) const noexcept;
         std::expected<Vector3D, Status> operator/(const double scalar) const noexcept;
-        constexpr Vector3D operator-() const noexcept;
+        [[nodiscard]] constexpr Vector3D operator-() const noexcept;
 
-        constexpr operator Point3D() const noexcept;
+        [[nodiscard]] constexpr operator Point3D() const noexcept;
     public:
         double x{};
         double y{};
@@ -72,15 +76,70 @@ export namespace Cgr
     };
 
 
-    enum class CoordinateSystem {
-        LeftHanded,
-        RightHanded
-    };
+    class Quaternion {
+    public:
+        enum class [[nodiscard]] Status { Success, InvalidArg, InvalidCalculation, Error };
+    public:
+        constexpr Quaternion() noexcept = default;
 
+        constexpr Quaternion(
+            const double x,
+            const double y,
+            const double z,
+            const double w) noexcept;
+    public:
+        [[nodiscard]] static constexpr Quaternion identity() noexcept;
+        static std::expected<Quaternion, Status> fromAxisAngle(
+            const Vector3D& axis,
+            const double angleRadians) noexcept;
 
-    enum class Duplication {
-        Allow,
-        Disallow
+        [[nodiscard]] bool isFinite() const noexcept;
+        [[nodiscard]] bool isUnit(const double epsilon = 1e-6) const noexcept;
+
+        [[nodiscard]] bool isNear(
+            const Quaternion& other,
+            const double epsilon = 1e-9) const noexcept;
+
+        [[nodiscard]] bool isSameRotation(
+            const Quaternion& other,
+            const double epsilon = 1e-9) const noexcept;
+
+        [[nodiscard]] constexpr double dot(const Quaternion& other) const noexcept;
+        [[nodiscard]] constexpr double magnitudeSquared() const noexcept;
+        [[nodiscard]] double magnitude() const noexcept;
+
+        [[nodiscard]] constexpr Quaternion conjugate() const noexcept;
+        std::expected<Quaternion, Status> inverse() const noexcept;
+        Status normalize() noexcept;
+        std::expected<Quaternion, Status> normalized() const noexcept;
+        std::expected<Vector3D, Status> rotate(const Vector3D& vec) const noexcept;
+
+        [[nodiscard]] constexpr bool operator==(const Quaternion& other) const noexcept;
+        [[nodiscard]] constexpr bool operator!=(const Quaternion& other) const noexcept;
+
+        [[nodiscard]] constexpr Quaternion operator+(const Quaternion& other) const noexcept;
+        [[nodiscard]] constexpr Quaternion operator-(const Quaternion& other) const noexcept;
+
+        [[nodiscard]] constexpr Quaternion operator*(const double scalar) const noexcept;
+        [[nodiscard]] constexpr Quaternion operator*(const Quaternion& other) const noexcept;
+        std::expected<Quaternion, Status> operator/(const double scalar) const noexcept;
+        [[nodiscard]] constexpr Quaternion operator-() const noexcept;
+
+        static std::expected<double, Status> angleBetween(
+            const Quaternion& q1,
+            const Quaternion& q2) noexcept;
+
+        static std::expected<Quaternion, Status> slerp(
+            const Quaternion& q1,
+            const Quaternion& q2,
+            const double tParam,
+            const bool shortestPath = true) noexcept;
+
+    public:
+        double x{};
+        double y{};
+        double z{};
+        double w{ 1.0 };
     };
 
 
@@ -100,16 +159,10 @@ export namespace Cgr
     };
 
 
-    enum class BasisesWorldUpOrientation {
-        tParam,
-        ClosestPoint
-    };
-
-
     class ParamPoint {
     public:
-        Point3D point;
         double tParam{};
+        Point3D point;
     };
 
 
@@ -118,6 +171,14 @@ export namespace Cgr
         double tParam{};
         double length{};
         double lengthRatio{};
+    };
+
+
+    class ParamAngleRatio {
+    public:
+        double tParam{};
+        double angle{};
+        double ratio{};
     };
 
 
@@ -166,29 +227,9 @@ namespace Cgr
             std::isfinite(z);
     }
 
-    double Point3D::distanceTo(const Point3D& other) const noexcept {
-        return std::hypot(
-            other.x - x,
-            other.y - y,
-            other.z - z
-        );
-    }
-
-    constexpr double Point3D::distanceSquared(const Point3D& other) const noexcept {
-        return
-            (other.x - x) * (other.x - x) +
-            (other.y - y) * (other.y - y) +
-            (other.z - z) * (other.z - z);
-    }
-
-    constexpr Point3D Point3D::midpoint(const Point3D& other) const noexcept {
-        return Point3D{
-            x * 0.5 + other.x * 0.5,
-            y * 0.5 + other.y * 0.5,
-            z * 0.5 + other.z * 0.5
-        };
-    }
-
+    // Checks whether all three coordinates (x, y, z) of two 3D points are 
+    // equal within the specified tolerance (box-shaped check per axis). 
+    // Returns false if any coordinate or the tolerance is non-finite or negative.
     bool Point3D::isNear(const Point3D& other, const double epsilon) const noexcept {
         if (!isFinite() || !other.isFinite() || !std::isfinite(epsilon) || epsilon < 0.0) {
             return false;
@@ -197,7 +238,37 @@ namespace Cgr
         return
             (std::abs(x - other.x)) <= epsilon &&
             (std::abs(y - other.y)) <= epsilon &&
-            (std::abs(z - other.z)) <= epsilon ;
+            (std::abs(z - other.z)) <= epsilon;
+    }
+
+    // Returns the straight-line Euclidean distance between this 3D point and 
+    // the target point using overflow-safe 3-argument hypot calculation.
+    double Point3D::distanceTo(const Point3D& other) const noexcept {
+        return std::hypot(
+            other.x - x,
+            other.y - y,
+            other.z - z
+        );
+    }
+
+    // Returns the squared straight-line distance between two 3D points without 
+    // computing a square root. Useful for fast distance comparisons (e.g., 
+    // finding the nearest point) where exact distance values are not needed.
+    constexpr double Point3D::distanceSquared(const Point3D& other) const noexcept {
+        return
+            (other.x - x) * (other.x - x) +
+            (other.y - y) * (other.y - y) +
+            (other.z - z) * (other.z - z);
+    }
+
+    // Returns the 3D point located halfway along the straight line between this 
+    // point and the target point, avoiding intermediate addition overflow.
+    constexpr Point3D Point3D::midpoint(const Point3D& other) const noexcept {
+        return Point3D{
+            x * 0.5 + other.x * 0.5,
+            y * 0.5 + other.y * 0.5,
+            z * 0.5 + other.z * 0.5
+        };
     }
 
     constexpr bool Point3D::operator==(const Point3D& other) const noexcept {
@@ -211,6 +282,8 @@ namespace Cgr
         return !(*this == other);
     }
 
+    // Subtracts the target point from this point, returning the 3D displacement 
+    // vector pointing from other to this point.
     constexpr Vector3D Point3D::operator-(const Point3D& other) const noexcept {
         return {
             x - other.x,
@@ -219,6 +292,8 @@ namespace Cgr
         };
     }
 
+    // Offsets this 3D point by the given displacement vector, returning the 
+    // resulting translated point.
     constexpr Point3D Point3D::operator+(const Vector3D& vec) const noexcept {
         return {
             x + vec.x,
@@ -227,6 +302,8 @@ namespace Cgr
         };
     }
 
+    // Scales all three coordinates (x, y, z) of this 3D point relative to the 
+    // world origin by the given scalar factor.
     constexpr Point3D Point3D::operator*(const double scalar) const noexcept {
         return {
             x * scalar,
@@ -235,6 +312,9 @@ namespace Cgr
         };
     }
 
+    // Divides all three coordinates (x, y, z) of this 3D point by the given 
+    // scalar relative to the world origin. Returns an error if the scalar is 
+    // zero, non-finite, or the resulting coordinates overflow.
     std::expected<Point3D, Point3D::Status> Point3D::operator/(
         const double scalar) const noexcept
     {
@@ -279,18 +359,43 @@ namespace Cgr
             std::isfinite(z);
     }
 
+    // Checks whether all three components (x, y, z) of two 3D vectors are 
+    // equal within the specified tolerance (box-shaped check per axis). 
+    // Returns false if any component or the tolerance is non-finite or negative.
+    bool Vector3D::isNear(const Vector3D& other, const double epsilon) const noexcept {
+        if (!isFinite() || !other.isFinite() || !std::isfinite(epsilon) || epsilon < 0.0) {
+            return false;
+        }
+
+        return
+            std::abs(x - other.x) <= epsilon &&
+            std::abs(y - other.y) <= epsilon &&
+            std::abs(z - other.z) <= epsilon;
+    }
+
+    // Returns the 3D Euclidean length (magnitude) of the vector using 
+    // overflow-safe 3-argument hypot calculation.
     double Vector3D::magnitude() const noexcept {
         return std::hypot(x, y, z);
     }
 
+    // Returns the squared length (magnitude) of the vector without computing 
+    // a square root. Useful for fast length comparisons and checking whether 
+    // the vector is zero-length.
     constexpr double Vector3D::magnitudeSquared() const noexcept {
         return dot(*this);
     }
 
+    // Computes the 3D dot product between two vectors. Positive values (> 0) 
+    // mean they point in a similar direction (< 90 deg), zero (== 0) means 
+    // perpendicular (90 deg), and negative values (< 0) mean opposite directions.
     constexpr double Vector3D::dot(const Vector3D& other) const noexcept {
         return (x * other.x) + (y * other.y) + (z * other.z);
     }
 
+    // Computes the 3D cross product, returning a vector perpendicular to both 
+    // input vectors (following the right-hand rule). Its length equals the 
+    // parallelogram area spanned by the vectors (zero when parallel).
     constexpr Vector3D Vector3D::cross(const Vector3D& other) const noexcept {
         return {
             (y * other.z) - (z * other.y),
@@ -299,40 +404,33 @@ namespace Cgr
         };
     }
 
-    bool Vector3D::normalize() noexcept {
-        const auto length = std::hypot(x, y, z);
-        if (!std::isfinite(length) || length == 0.0) {
-            return false;
+    // Scales this vector in place to have a unit length of 1.0 while keeping 
+    // its direction. Leaves the vector unchanged and returns an error if its 
+    // length is zero or any component is non-finite.
+    Vector3D::Status Vector3D::normalize() noexcept {
+        const auto unit = normalized();
+        if (!unit) {
+            return unit.error();
         }
 
-        const auto invLength = 1.0 / length;
-        if (!std::isfinite(invLength)) {
-            return false;
-        }
-
-        const Vector3D result{
-            x * invLength,
-            y * invLength,
-            z * invLength
-        };
-
-        if (!result.isFinite()) {
-            return false;
-        }
-
-        *this = result;
-        return true;
+        *this = *unit;
+        return Status::Success;
     }
 
+    // Returns a unit-length copy of this vector (scaled to length 1.0) while 
+    // keeping its direction. Returns an error if its length is zero or any 
+    // component is non-finite.
     std::expected<Vector3D, Vector3D::Status> Vector3D::normalized() const noexcept {
+        if (!isFinite()) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+        
         const auto length = std::hypot(x, y, z);
-
         if (!std::isfinite(length) || length == 0.0) {
             return std::unexpected{ Status::InvalidCalculation };
         }
 
         const auto invLength = 1.0 / length;
-
         const auto result = Vector3D{
             x * invLength,
             y * invLength,
@@ -357,6 +455,9 @@ namespace Cgr
         return !(*this == other);
     }
 
+    // Subtracts the target vector from this vector component-wise (x, y, z), 
+    // returning the difference vector pointing from the tip of other to the 
+    // tip of this vector.
     constexpr Vector3D Vector3D::operator-(const Vector3D& other) const noexcept {
         return {
             x - other.x,
@@ -365,6 +466,9 @@ namespace Cgr
         };
     }
 
+    // Adds two 3D vectors component-wise (x, y, z), returning the combined 
+    // displacement vector starting at the tail of this vector and ending at 
+    // the tip of other (when other is placed at the tip of this vector).
     constexpr Vector3D Vector3D::operator+(const Vector3D& other) const noexcept {
         return {
             x + other.x,
@@ -373,6 +477,9 @@ namespace Cgr
         };
     }
 
+    // Adds a 3D point's coordinates to this vector component-wise, returning a 
+    // Vector3D (useful for commutative expressions like vec + point; prefer 
+    // Point3D::operator+ when translating a point into a new Point3D).
     constexpr Vector3D Vector3D::operator+(const Point3D& point) const noexcept {
         return {
             x + point.x,
@@ -381,6 +488,9 @@ namespace Cgr
         };
     }
 
+    // Scales all three vector components (x, y, z) by the given scalar factor, 
+    // changing its length (and reversing its direction if scalar < 0). Useful 
+    // for adjusting speed, step size, or force magnitude along the same axis.
     constexpr Vector3D Vector3D::operator*(const double scalar) const noexcept {
         return {
             x * scalar,
@@ -389,6 +499,10 @@ namespace Cgr
         };
     }
 
+    // Divides all three vector components (x, y, z) by the given scalar, 
+    // shortening or lengthening the vector along the same axis (reversing it 
+    // if scalar < 0). Returns an error if the scalar is zero, non-finite, or 
+    // the resulting components overflow.
     std::expected<Vector3D, Vector3D::Status> Vector3D::operator/(
         const double scalar) const noexcept 
     {
@@ -409,12 +523,393 @@ namespace Cgr
         return result;
     }
 
+    // Negates all three vector components (-x, -y, -z), returning a vector of 
+    // the exact same length pointing in the opposite direction.
     constexpr Vector3D Vector3D::operator-() const noexcept {
          return { -x, -y, -z };
     }
 
     constexpr Vector3D::operator Point3D() const noexcept {
         return { x, y, z };
+    }
+}
+
+namespace Cgr
+{
+    constexpr Quaternion::Quaternion(
+        const double x,
+        const double y,
+        const double z,
+        const double w) noexcept :
+        x{ x },
+        y{ y },
+        z{ z },
+        w{ w }
+    {}
+
+    constexpr Quaternion Quaternion::identity() noexcept {
+        return { 0.0, 0.0, 0.0, 1.0 };
+    }
+
+    // Creates a unit quaternion representing a 3D rotation around the given 
+    // axis by any finite angle (in radians, including negative angles and 
+    // multi-turn rotations > 360 deg). Normalizes the axis automatically and 
+    // returns an error if the axis has zero length or inputs are non-finite.
+    std::expected<Quaternion, Quaternion::Status> Quaternion::fromAxisAngle(
+        const Vector3D& axis,
+        const double angleRadians) noexcept
+    {
+        if (!axis.isFinite() || !std::isfinite(angleRadians)) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
+        const auto unitAxis = axis.normalized();
+        if (!unitAxis) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        const auto halfAngle = 0.5 * angleRadians;
+        const auto sinHalf = std::sin(halfAngle);
+        const auto cosHalf = std::cos(halfAngle);
+
+        const Quaternion result{
+            unitAxis->x * sinHalf,
+            unitAxis->y * sinHalf,
+            unitAxis->z * sinHalf,
+            cosHalf
+        };
+
+        if (!result.isFinite()) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        return result;
+    }
+
+    bool Quaternion::isFinite() const noexcept {
+        return
+            std::isfinite(x) &&
+            std::isfinite(y) &&
+            std::isfinite(z) &&
+            std::isfinite(w);
+    }
+
+    // Checks whether the quaternion is normalized (has a length of 1.0) within 
+    // the specified tolerance. Returns false if any component or the tolerance 
+    // is non-finite or negative.
+    bool Quaternion::isUnit(const double epsilon) const noexcept {
+        if (!isFinite() || !std::isfinite(epsilon) || epsilon < 0.0) {
+            return false;
+        }
+
+        return std::abs(magnitudeSquared() - 1.0) <= epsilon;
+    }
+
+    // Checks whether all four components (x, y, z, w) of two quaternions are 
+    // equal within the specified tolerance. Note that q and -q represent the 
+    // same 3D orientation but are treated as distinct here.
+    bool Quaternion::isNear(const Quaternion& other, const double epsilon) const noexcept {
+        if (!isFinite() || !other.isFinite() || !std::isfinite(epsilon) || epsilon < 0.0) {
+            return false;
+        }
+
+        return
+            std::abs(x - other.x) <= epsilon &&
+            std::abs(y - other.y) <= epsilon &&
+            std::abs(z - other.z) <= epsilon &&
+            std::abs(w - other.w) <= epsilon;
+    }
+
+    // Checks whether two quaternions represent the same 3D orientation within 
+    // the specified tolerance, accounting for double cover (q and -q represent 
+    // the identical rotation).
+    bool Quaternion::isSameRotation(const Quaternion& other, const double epsilon) const noexcept {
+        return isNear(other, epsilon) || isNear(-other, epsilon);
+    }
+
+    // Computes the 4D dot product between two quaternions (equals cos(angle/2) 
+    // for unit quaternions). Positive values (> 0) indicate the same hemisphere 
+    // (short path < 180 deg), zero (== 0) means a 180-degree difference, and 
+    // negative values (< 0) indicate opposite hemispheres (long path > 180 deg).
+    constexpr double Quaternion::dot(const Quaternion& other) const noexcept {
+        return x * other.x + y * other.y + z * other.z + w * other.w;
+    }
+
+    // Returns the squared length (norm) of the quaternion without computing 
+    // a square root. Useful for fast length comparisons and checking whether 
+    // the quaternion is zero or unit-length.
+    constexpr double Quaternion::magnitudeSquared() const noexcept {
+        return x * x + y * y + z * z + w * w;
+    }
+
+    // Returns the 4D Euclidean length (norm) of the quaternion using 
+    // overflow-safe hypot calculations. Equals 1.0 for valid unit rotation 
+    // quaternions.
+    double Quaternion::magnitude() const noexcept {
+        return std::hypot(std::hypot(x, y), std::hypot(z, w));
+    }
+
+    // Returns the conjugate of the quaternion (-x, -y, -z, w), reversing the 
+    // axis of rotation. For unit quaternions, the conjugate equals the inverse 
+    // and represents the exact opposite 3D rotation.
+    constexpr Quaternion Quaternion::conjugate() const noexcept {
+        return Quaternion{ -x, -y, -z, w };
+    }
+
+    // Returns the multiplicative inverse of the quaternion (conjugate divided by 
+    // squared length), representing the exact opposite 3D rotation. The output 
+    // is unit-length only if the input is already unit-length (it does not 
+    // normalize non-unit inputs); returns an error on zero length or non-finite 
+    // components.
+    std::expected<Quaternion, Quaternion::Status> Quaternion::inverse() const noexcept {
+        if (!isFinite()) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
+        const auto mag = magnitude();
+        if (!std::isfinite(mag) || mag == 0.0) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        const auto invMag = 1.0 / mag;
+        const Quaternion result{
+            (-x * invMag) * invMag,
+            (-y * invMag) * invMag,
+            (-z * invMag) * invMag,
+            (w * invMag) * invMag
+        };
+
+        if (!result.isFinite()) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        return result;
+    }
+
+    Quaternion::Status Quaternion::normalize() noexcept {
+        const auto unit = normalized();
+        if (!unit) {
+            return unit.error();
+        }
+
+        *this = *unit;
+        return Status::Success;
+    }
+
+    // Returns a unit-length copy of the quaternion (scaled to length 1.0) so it 
+    // represents a valid 3D rotation. Returns an error if any component is 
+    // non-finite or the quaternion has zero length.
+    std::expected<Quaternion, Quaternion::Status> Quaternion::normalized() const noexcept {
+        if (!isFinite()) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
+        const auto length = magnitude();
+        if (!std::isfinite(length) || length == 0.0) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        const auto invlength = 1.0 / length;
+        const Quaternion result{
+            x * invlength,
+            y * invlength,
+            z * invlength,
+            w * invlength
+        };
+
+        if (!result.isFinite()) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        return result;
+    }
+
+    // Rotates a 3D vector by this quaternion using the Rodrigues-style vector 
+    // formula (v' = v + 2w(u x v) + 2(u x (u x v))). Automatically normalizes the 
+    // quaternion first and returns an error if inputs are non-finite or zero-length.
+    std::expected<Vector3D, Quaternion::Status> Quaternion::rotate(
+        const Vector3D& vec) const noexcept
+    {
+        if (!isFinite() || !vec.isFinite()) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
+        const auto unit = normalized();
+        if (!unit) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        const Vector3D u{ unit->x, unit->y, unit->z };
+        const auto t = u.cross(vec) * 2.0;
+        const auto rotated = vec + (t * unit->w) + u.cross(t);
+
+        if (!rotated.isFinite()) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        return rotated;
+    }
+
+    constexpr bool Quaternion::operator==(const Quaternion& other) const noexcept {
+        return
+            (x == other.x) &&
+            (y == other.y) &&
+            (z == other.z) &&
+            (w == other.w);
+    }
+
+    constexpr bool Quaternion::operator!=(const Quaternion& other) const noexcept {
+        return !(*this == other);
+    }
+
+    // Performs component-wise addition of two quaternions (x, y, z, w). Note 
+    // that the sum does not represent a combined 3D rotation (use operator* 
+    // for rotation composition) and is generally not unit-length.
+    constexpr Quaternion Quaternion::operator+(const Quaternion& other) const noexcept {
+        return Quaternion{ x + other.x, y + other.y, z + other.z, w + other.w };
+    }
+
+    // Performs component-wise subtraction of two quaternions (x, y, z, w). Note 
+    // that the difference does not represent a relative 3D rotation (use q2 * 
+    // q1.inverse() for that) and is generally not unit-length.
+    constexpr Quaternion Quaternion::operator-(const Quaternion& other) const noexcept {
+        return Quaternion{ x - other.x, y - other.y, z - other.z, w - other.w };
+    }
+
+    // Scales all four quaternion components (x, y, z, w) by the given scalar 
+    // factor. Does not scale the 3D rotation angle (use slerp for angular 
+    // scaling) and produces a non-unit quaternion when scalar != +/-1.
+    constexpr Quaternion Quaternion::operator*(const double scalar) const noexcept {
+        return Quaternion{ x * scalar, y * scalar, z * scalar, w * scalar };
+    }
+
+    // Combines two 3D rotations into one (Hamilton product). When writing 
+    // q1 * q2, rotation q2 happens first, and then rotation q1 happens on top 
+    // of it (order matters: q1 * q2 != q2 * q1).
+    constexpr Quaternion Quaternion::operator*(const Quaternion& other) const noexcept {
+        return Quaternion{
+            w * other.x + x * other.w + y * other.z - z * other.y,
+            w * other.y - x * other.z + y * other.w + z * other.x,
+            w * other.z + x * other.y - y * other.x + z * other.w,
+            w * other.w - x * other.x - y * other.y - z * other.z
+        };
+    }
+
+    // Divides all four quaternion components (x, y, z, w) by the given scalar. 
+    // Does not divide the 3D rotation angle and generally produces a non-unit 
+    // quaternion; returns an error if the scalar is zero or inputs are non-finite.
+    std::expected<Quaternion, Quaternion::Status> Quaternion::operator/(
+        const double scalar) const noexcept 
+    {
+        if (!isFinite() || !std::isfinite(scalar)) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
+        if (scalar == 0.0) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        const auto invScalar = 1.0 / scalar;
+
+        const Quaternion result{ 
+            x * invScalar,
+            y * invScalar,
+            z * invScalar,
+            w * invScalar
+        };
+
+        if (!result.isFinite()) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        return result;
+    }
+
+    // Negates all four quaternion components (-x, -y, -z, -w), flipping it to 
+    // the opposite 4D hemisphere. Represents the exact same 3D orientation 
+    // (double cover) while changing which side of the sphere is used.
+    constexpr Quaternion Quaternion::operator-() const noexcept {
+        return Quaternion{ -x, -y, -z, -w };
+    }
+
+    // Returns the shortest 3D rotation angle (in radians, within [0, pi]) 
+    // needed to rotate from q1 to q2. Automatically normalizes both inputs, 
+    // treats q and -q as the same orientation, and avoids precision loss at 
+    // tiny or 180-degree angles.
+    std::expected<double, Quaternion::Status> Quaternion::angleBetween(
+        const Quaternion& q1,
+        const Quaternion& q2) noexcept
+    {
+        if (!q1.isFinite() || !q2.isFinite()) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
+        const auto u1 = q1.normalized();
+        const auto u2 = q2.normalized();
+        if (!u1 || !u2) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        const auto difflength = (*u1 - *u2).magnitude();
+        const auto sumlength = (*u1 + *u2).magnitude();
+
+        const auto angle = 
+            2.0 * std::atan2(std::min(difflength, sumlength), std::max(difflength, sumlength));
+
+        if (!std::isfinite(angle)) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        return angle;
+    }
+
+    // Smoothly rotates from q1 to q2 at constant angular speed along the 
+    // direct spherical arc (great circle). Values of tParam outside 0.0 - 1.0 
+    // are allowed and continue rotating past the endpoints (extrapolation). 
+    // When shortestPath is true, takes the shorter arc (< 180 deg); when false, 
+    // preserves the input signs to follow the exact hemisphere path.
+    std::expected<Quaternion, Quaternion::Status> Quaternion::slerp(
+        const Quaternion& q1,
+        const Quaternion& q2,
+        const double tParam,
+        const bool shortestPath) noexcept
+    {
+        if (!q1.isFinite() || !q2.isFinite() || !std::isfinite(tParam)) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
+        const auto u1 = q1.normalized();
+        auto u2 = q2.normalized();
+        if (!u1 || !u2) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+        
+        if (shortestPath && u1->dot(*u2) < 0.0) {
+            *u2 = -(*u2);
+        }
+
+        const auto theta = 2.0 * std::atan2((*u1 - *u2).magnitude(), (*u1 + *u2).magnitude());
+        const auto sinTheta = std::sin(theta);
+
+        double scale1{};
+        double scale2{};
+
+        if (sinTheta < 1e-8) {
+            scale1 = 1.0 - tParam;
+            scale2 = tParam;
+        }
+        else {
+            scale1 = std::sin((1.0 - tParam) * theta) / sinTheta;
+            scale2 = std::sin(tParam * theta) / sinTheta;
+        }
+
+        const auto blended = (*u1 * scale1) + (*u2 * scale2);
+        const auto result = blended.normalized();
+        if (!result) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        return *result;
     }
 }
 
@@ -525,6 +1020,10 @@ namespace Cgr
         }};
     }
 
+    // Returns the shortest Euclidean distance from the bounding box to the 
+    // given 3D point. Returns 0.0 if the point lies inside or on the surface 
+    // of the box, and returns an error if the box is invalid or the point is 
+    // non-finite.
     std::expected<double, BoundingBox3D::Status> BoundingBox3D::distanceTo(
         const Point3D& point) const noexcept
     {
