@@ -388,8 +388,7 @@ namespace Cgr
         switch (boundary) {
         case Boundary::Opened:
             switch (extrapolation) {
-            case Extrapolation::Auto:
-            {
+            case Extrapolation::Auto:{
                 assert(
                     rotations_.size() >= 2 &&
                     "Opened spline with auto extrapolation must have at least 2 unique rotations.");
@@ -415,8 +414,7 @@ namespace Cgr
 
                 return Status::Success;
             }
-            case Extrapolation::Manual:
-            {
+            case Extrapolation::Manual:{
                 assert(
                     rotations_.size() >= 4 &&
                     "Opened spline with manual extrapolation must have at least 4 rotations.");
@@ -444,8 +442,7 @@ namespace Cgr
             default:
                 return Status::InvalidArg;
             }
-        case Boundary::Closed:
-        {
+        case Boundary::Closed:{
             assert(
                 rotations_.size() >= 3 &&
                 "Closed spline must have at least 3 unique rotations.");

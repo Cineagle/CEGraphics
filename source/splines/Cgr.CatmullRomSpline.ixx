@@ -537,8 +537,7 @@ namespace Cgr
         switch (boundary) {
         case Boundary::Opened:
             switch (extrapolation) {
-            case Extrapolation::Auto:
-            {
+            case Extrapolation::Auto:{
                 assert(
                     points_.size() >= 2 &&
                     "Opened spline with auto extrapolation must have at least 2 unique points.");
@@ -555,8 +554,7 @@ namespace Cgr
 
                 return Status::Success;
             }
-            case Extrapolation::Manual:
-            {
+            case Extrapolation::Manual:{
                 assert(
                     points_.size() >= 4 &&
                     "Opened spline with manual extrapolation must have at least 4 points.");
@@ -582,8 +580,7 @@ namespace Cgr
             default:
                 return Status::InvalidArg;
             }
-        case Boundary::Closed:
-        {
+        case Boundary::Closed:{
             assert(
                 points_.size() >= 3 &&
                 "Closed spline must have at least 3 unique points");
@@ -3830,8 +3827,8 @@ namespace Cgr
                     }
 
                     up = *direction;
+                    break;
                 }
-                break;
                 case BasisesWorldUpOrientation::ClosestPoint: {
                     const auto upPoint = guide.closestPoint(sampleList[i].point);
                     if (!upPoint) {
@@ -3844,8 +3841,8 @@ namespace Cgr
                     }
 
                     up = *direction;
+                    break;
                 }
-                break;
                 default:
                     return std::unexpected{ Status::InvalidArg };
                 }

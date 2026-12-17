@@ -6,6 +6,8 @@ export namespace Cgr
 {
     enum class BasisesWorldUpOrientation { tParam, ClosestPoint };
     enum class CoordinateSystem { LeftHanded, RightHanded };
+    enum class RotationOrder { XYZ, YZX, ZXY, XZY, YXZ, ZYX };
+
 
     class Vector3D;
 
@@ -76,9 +78,36 @@ export namespace Cgr
     };
 
 
+    class AxisAngle {
+    public:
+        Vector3D axis{ 1.0, 0.0, 0.0 };
+        double angleRadians{};
+    };
+
+
+
+    class EulerAngle {
+    public:
+        constexpr EulerAngle() noexcept = default;
+
+        constexpr EulerAngle(
+            const double x,
+            const double y,
+            const double z,
+            const RotationOrder order = RotationOrder::XYZ) noexcept;
+    public:
+        [[nodiscard]] bool isFinite() const noexcept;
+    public:
+        double x{};
+        double y{};
+        double z{};
+        RotationOrder order{ RotationOrder::XYZ };
+    };
+
+
     class Quaternion {
     public:
-        enum class [[nodiscard]] Status { Success, InvalidArg, InvalidCalculation, Error };
+        enum class [[nodiscard]] Status { Success, InvalidArg, InvalidCalculation, ZeroLength, Error };
     public:
         constexpr Quaternion() noexcept = default;
 
@@ -89,9 +118,21 @@ export namespace Cgr
             const double w) noexcept;
     public:
         [[nodiscard]] static constexpr Quaternion identity() noexcept;
+
         static std::expected<Quaternion, Status> fromAxisAngle(
             const Vector3D& axis,
             const double angleRadians) noexcept;
+
+        std::expected<AxisAngle, Status> toAxisAngle() const noexcept;
+
+        [[nodiscard]] static std::expected<Quaternion, Status> fromTwoVectors(
+            const Vector3D& from,
+            const Vector3D& to) noexcept;
+
+        static std::expected<Quaternion, Status> fromEuler(const EulerAngle& angles) noexcept;
+
+        std::expected<EulerAngle, Quaternion::Status> toEuler(
+            const RotationOrder order = RotationOrder::XYZ) const noexcept;
 
         [[nodiscard]] bool isFinite() const noexcept;
         [[nodiscard]] bool isUnit(const double epsilon = 1e-6) const noexcept;
@@ -114,17 +155,6 @@ export namespace Cgr
         std::expected<Quaternion, Status> normalized() const noexcept;
         std::expected<Vector3D, Status> rotate(const Vector3D& vec) const noexcept;
 
-        [[nodiscard]] constexpr bool operator==(const Quaternion& other) const noexcept;
-        [[nodiscard]] constexpr bool operator!=(const Quaternion& other) const noexcept;
-
-        [[nodiscard]] constexpr Quaternion operator+(const Quaternion& other) const noexcept;
-        [[nodiscard]] constexpr Quaternion operator-(const Quaternion& other) const noexcept;
-
-        [[nodiscard]] constexpr Quaternion operator*(const double scalar) const noexcept;
-        [[nodiscard]] constexpr Quaternion operator*(const Quaternion& other) const noexcept;
-        std::expected<Quaternion, Status> operator/(const double scalar) const noexcept;
-        [[nodiscard]] constexpr Quaternion operator-() const noexcept;
-
         static std::expected<double, Status> angleBetween(
             const Quaternion& q1,
             const Quaternion& q2) noexcept;
@@ -135,6 +165,16 @@ export namespace Cgr
             const double tParam,
             const bool shortestPath = true) noexcept;
 
+        [[nodiscard]] constexpr bool operator==(const Quaternion& other) const noexcept;
+        [[nodiscard]] constexpr bool operator!=(const Quaternion& other) const noexcept;
+
+        [[nodiscard]] constexpr Quaternion operator+(const Quaternion& other) const noexcept;
+        [[nodiscard]] constexpr Quaternion operator-(const Quaternion& other) const noexcept;
+
+        [[nodiscard]] constexpr Quaternion operator*(const double scalar) const noexcept;
+        [[nodiscard]] constexpr Quaternion operator*(const Quaternion& other) const noexcept;
+        std::expected<Quaternion, Status> operator/(const double scalar) const noexcept;
+        [[nodiscard]] constexpr Quaternion operator-() const noexcept;
     public:
         double x{};
         double y{};
@@ -536,6 +576,28 @@ namespace Cgr
 
 namespace Cgr
 {
+    constexpr EulerAngle::EulerAngle(
+        const double x,
+        const double y,
+        const double z,
+        const RotationOrder order) noexcept :
+
+        x{ x },
+        y{ y },
+        z{ z },
+        order{ order }
+    {}
+
+    bool EulerAngle::isFinite() const noexcept {
+        return
+            std::isfinite(x) &&
+            std::isfinite(y) &&
+            std::isfinite(z);
+    }
+}
+
+namespace Cgr
+{
     constexpr Quaternion::Quaternion(
         const double x,
         const double y,
@@ -579,6 +641,312 @@ namespace Cgr
             cosHalf
         };
 
+        if (!result.isFinite()) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        return result;
+    }
+
+    // Decomposes this rotation quaternion into a unit rotation axis and the shortest
+    // rotation angle (in radians, within [0, pi]). Automatically normalizes the
+    // quaternion and returns a fallback axis {1, 0, 0} with angle 0.0 for an identity
+    // rotation. Returns an error if the quaternion is non-finite or zero-length.
+    std::expected<AxisAngle, Quaternion::Status> Quaternion::toAxisAngle() const noexcept {
+        const auto unit = normalized();
+        if (!unit) {
+            return std::unexpected{ unit.error() };
+        }
+
+        auto quat = *unit;
+        if (quat.w < 0.0) {
+            quat = -quat;
+        }
+
+        const double vecLength = std::hypot(quat.x, quat.y, quat.z);
+        if (!std::isfinite(vecLength)) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        const double angle = 2.0 * std::atan2(vecLength, quat.w);
+        if (!std::isfinite(angle)) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        if (vecLength <= 1e-12) {
+            return AxisAngle{
+                .axis{ Vector3D{ 1.0, 0.0, 0.0 } },
+                .angleRadians{ 0.0 }
+            };
+        }
+
+        const double invLength = 1.0 / vecLength;
+
+        const Vector3D axis{
+            quat.x * invLength,
+            quat.y * invLength,
+            quat.z * invLength
+        };
+
+        if (!axis.isFinite()) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        return AxisAngle{
+            .axis{ axis },
+            .angleRadians{ angle }
+        };
+    }
+
+    // Builds the shortest-arc unit rotation quaternion that rotates direction `from`
+    // into direction `to`. Input vectors do not need to be pre-normalized.
+    // Handles parallel (0 deg) and anti-parallel (180 deg) vectors safely without
+    // trigonometric singularities. Returns an error if either vector is non-finite
+    // or zero-length.
+    std::expected<Quaternion, Quaternion::Status> Quaternion::fromTwoVectors(
+        const Vector3D& from,
+        const Vector3D& to) noexcept
+    {
+        if (!from.isFinite() || !to.isFinite()) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
+        const auto unitFrom = from.normalized();
+        if (!unitFrom) {
+            return std::unexpected{ Status::ZeroLength };
+        }
+
+        const auto unitTo = to.normalized();
+        if (!unitTo) {
+            return std::unexpected{ Status::ZeroLength };
+        }
+
+        const auto& u = *unitFrom;
+        const auto& v = *unitTo;
+
+        const auto cosTheta = u.dot(v);
+        if (!std::isfinite(cosTheta)) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        if (cosTheta <= -1.0 + 1e-12) {
+            Vector3D orthoAxis = Vector3D{ 1.0, 0.0, 0.0 }.cross(u);
+            if (orthoAxis.magnitudeSquared() <= 1e-12) {
+                orthoAxis = Vector3D{ 0.0, 1.0, 0.0 }.cross(u);
+            }
+
+            const auto unitAxis = orthoAxis.normalized();
+            if (!unitAxis) {
+                return std::unexpected{ Status::InvalidCalculation };
+            }
+
+            return Quaternion{ unitAxis->x, unitAxis->y, unitAxis->z, 0.0 };
+        }
+
+        const auto crossVec = u.cross(v);
+        const auto w = 1.0 + cosTheta;
+
+        return Quaternion{ crossVec.x, crossVec.y, crossVec.z, w }.normalized();
+    }
+
+    // Creates a unit quaternion from Euler angles (in radians) matching the 
+    // specified RotationOrder.
+    // In row-major matrix composition, order XYZ means X * Y * Z (basis X mapped
+    // into Y, then into outer basis Z). Since quaternion multiplication
+    // q_outer * q_inner maps the inner basis into the outer basis, the equivalent
+    // composition is qz * qy * qx.
+    std::expected<Quaternion, Quaternion::Status> Quaternion::fromEuler(
+        const EulerAngle& angles) noexcept
+    {
+        if (!angles.isFinite()) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
+        const double hx = angles.x * 0.5;
+        const double hy = angles.y * 0.5;
+        const double hz = angles.z * 0.5;
+
+        const Quaternion qx{ std::sin(hx), 0.0, 0.0, std::cos(hx) };
+        const Quaternion qy{ 0.0, std::sin(hy), 0.0, std::cos(hy) };
+        const Quaternion qz{ 0.0, 0.0, std::sin(hz), std::cos(hz) };
+
+        Quaternion combined{};
+        switch (angles.order) {
+        case RotationOrder::XYZ: combined = qz * qy * qx; break;
+        case RotationOrder::YZX: combined = qx * qz * qy; break;
+        case RotationOrder::ZXY: combined = qy * qx * qz; break;
+        case RotationOrder::XZY: combined = qy * qz * qx; break;
+        case RotationOrder::YXZ: combined = qz * qx * qy; break;
+        case RotationOrder::ZYX: combined = qx * qy * qz; break;
+        default:
+            return std::unexpected{ Status::InvalidArg };
+        }
+
+        const auto unit = combined.normalized();
+        if (!unit) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        return *unit;
+    }
+
+    // Converts this quaternion to Euler angles (rx, ry, rz) in radians 
+    // matching the specified RotationOrder (compatible with row-major
+    // matrix composition X * Y * Z for XYZ).
+    std::expected<EulerAngle, Quaternion::Status> Quaternion::toEuler(
+        const RotationOrder order) const noexcept
+    {
+        if (!isFinite()) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
+        const auto u = normalized();
+        if (!u) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        const auto x = u->x;
+        const auto y = u->y;
+        const auto z = u->z;
+        const auto w = u->w;
+
+        static constexpr auto gimbalEpsilon = 1e-12;
+        double rx{};
+        double ry{};
+        double rz{};
+
+        switch (order) {
+        case RotationOrder::XYZ: {
+            const auto r00 = 1.0 - 2.0 * (y * y + z * z);
+            const auto r01 = 2.0 * (x * y + w * z);
+            const auto negR02 = -2.0 * (x * z - w * y);
+            const auto cosY = std::hypot(r00, r01);
+
+            ry = std::atan2(negR02, cosY);
+            if (cosY > gimbalEpsilon) {
+                const auto r12 = 2.0 * (y * z + w * x);
+                const auto r22 = 1.0 - 2.0 * (x * x + y * y);
+                rx = std::atan2(r12, r22);
+                rz = std::atan2(r01, r00);
+            }
+            else {
+                const auto r21 = 2.0 * (y * z - w * x);
+                const auto r11 = 1.0 - 2.0 * (x * x + z * z);
+                rx = std::atan2(-r21, r11);
+                rz = 0.0;
+            }
+            break;
+        }
+        case RotationOrder::YZX: {
+            const auto r11 = 1.0 - 2.0 * (x * x + z * z);
+            const auto r12 = 2.0 * (y * z + w * x);
+            const auto negR10 = -2.0 * (x * y - w * z);
+            const auto cosZ = std::hypot(r11, r12);
+
+            rz = std::atan2(negR10, cosZ);
+            if (cosZ > gimbalEpsilon) {
+                const auto r20 = 2.0 * (x * z + w * y);
+                const auto r00 = 1.0 - 2.0 * (y * y + z * z);
+                ry = std::atan2(r20, r00);
+                rx = std::atan2(r12, r11);
+            }
+            else {
+                const auto r02 = 2.0 * (x * z - w * y);
+                const auto r22 = 1.0 - 2.0 * (x * x + y * y);
+                ry = std::atan2(-r02, r22);
+                rx = 0.0;
+            }
+            break;
+        }
+        case RotationOrder::ZXY: {
+            const auto r22 = 1.0 - 2.0 * (x * x + y * y);
+            const auto r20 = 2.0 * (x * z + w * y);
+            const auto negR21 = -2.0 * (y * z - w * x);
+            const auto cosX = std::hypot(r22, r20);
+
+            rx = std::atan2(negR21, cosX);
+            if (cosX > gimbalEpsilon) {
+                const auto r01 = 2.0 * (x * y + w * z);
+                const auto r11 = 1.0 - 2.0 * (x * x + z * z);
+                rz = std::atan2(r01, r11);
+                ry = std::atan2(r20, r22);
+            }
+            else {
+                const auto r10 = 2.0 * (x * y - w * z);
+                const auto r00 = 1.0 - 2.0 * (y * y + z * z);
+                rz = std::atan2(-r10, r00);
+                ry = 0.0;
+            }
+            break;
+        }
+        case RotationOrder::XZY: {
+            const auto r00 = 1.0 - 2.0 * (y * y + z * z);
+            const auto r02 = 2.0 * (x * z - w * y);
+            const auto r01 = 2.0 * (x * y + w * z);
+            const auto cosZ = std::hypot(r00, r02);
+
+            rz = std::atan2(r01, cosZ);
+            if (cosZ > gimbalEpsilon) {
+                const auto r21 = 2.0 * (y * z - w * x);
+                const auto r11 = 1.0 - 2.0 * (x * x + z * z);
+                rx = std::atan2(-r21, r11);
+                ry = std::atan2(-r02, r00);
+            }
+            else {
+                const auto r12 = 2.0 * (y * z + w * x);
+                const auto r22 = 1.0 - 2.0 * (x * x + y * y);
+                rx = std::atan2(r12, r22);
+                ry = 0.0;
+            }
+            break;
+        }
+        case RotationOrder::YXZ: {
+            const auto r11 = 1.0 - 2.0 * (x * x + z * z);
+            const auto r10 = 2.0 * (x * y - w * z);
+            const auto r12 = 2.0 * (y * z + w * x);
+            const auto cosX = std::hypot(r11, r10);
+
+            rx = std::atan2(r12, cosX);
+            if (cosX > gimbalEpsilon) {
+                const auto r02 = 2.0 * (x * z - w * y);
+                const auto r22 = 1.0 - 2.0 * (x * x + y * y);
+                ry = std::atan2(-r02, r22);
+                rz = std::atan2(-r10, r11);
+            }
+            else {
+                const auto r20 = 2.0 * (x * z + w * y);
+                const auto r00 = 1.0 - 2.0 * (y * y + z * z);
+                ry = std::atan2(r20, r00);
+                rz = 0.0;
+            }
+            break;
+        }
+        case RotationOrder::ZYX: {
+            const auto r22 = 1.0 - 2.0 * (x * x + y * y);
+            const auto r21 = 2.0 * (y * z - w * x);
+            const auto r20 = 2.0 * (x * z + w * y);
+            const auto cosY = std::hypot(r22, r21);
+
+            ry = std::atan2(r20, cosY);
+            if (cosY > gimbalEpsilon) {
+                const auto r10 = 2.0 * (x * y - w * z);
+                const auto r00 = 1.0 - 2.0 * (y * y + z * z);
+                rz = std::atan2(-r10, r00);
+                rx = std::atan2(-r21, r22);
+            }
+            else {
+                const auto r01 = 2.0 * (x * y + w * z);
+                const auto r11 = 1.0 - 2.0 * (x * x + z * z);
+                rz = std::atan2(r01, r11);
+                rx = 0.0;
+            }
+            break;
+        }
+        default:
+            return std::unexpected{ Status::InvalidArg };
+        }
+
+        const EulerAngle result{ rx, ry, rz, order };
         if (!result.isFinite()) {
             return std::unexpected{ Status::InvalidCalculation };
         }
@@ -750,6 +1118,86 @@ namespace Cgr
         return rotated;
     }
 
+    // Returns the shortest 3D rotation angle (in radians, within [0, pi]) 
+    // needed to rotate from q1 to q2. Automatically normalizes both inputs, 
+    // treats q and -q as the same orientation, and avoids precision loss at 
+    // tiny or 180-degree angles.
+    std::expected<double, Quaternion::Status> Quaternion::angleBetween(
+        const Quaternion& q1,
+        const Quaternion& q2) noexcept
+    {
+        if (!q1.isFinite() || !q2.isFinite()) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
+        const auto u1 = q1.normalized();
+        const auto u2 = q2.normalized();
+        if (!u1 || !u2) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        const auto difflength = (*u1 - *u2).magnitude();
+        const auto sumlength = (*u1 + *u2).magnitude();
+
+        const auto angle =
+            4.0 * std::atan2(std::min(difflength, sumlength), std::max(difflength, sumlength));
+
+        if (!std::isfinite(angle)) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        return angle;
+    }
+
+    // Smoothly rotates from q1 to q2 at constant angular speed along the 
+    // direct spherical arc (great circle). Values of tParam outside 0.0 - 1.0 
+    // are allowed and continue rotating past the endpoints (extrapolation). 
+    // When shortestPath is true, takes the shorter arc (< 180 deg); when false, 
+    // preserves the input signs to follow the exact hemisphere path.
+    std::expected<Quaternion, Quaternion::Status> Quaternion::slerp(
+        const Quaternion& q1,
+        const Quaternion& q2,
+        const double tParam,
+        const bool shortestPath) noexcept
+    {
+        if (!q1.isFinite() || !q2.isFinite() || !std::isfinite(tParam)) {
+            return std::unexpected{ Status::InvalidArg };
+        }
+
+        const auto u1 = q1.normalized();
+        auto u2 = q2.normalized();
+        if (!u1 || !u2) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        if (shortestPath && u1->dot(*u2) < 0.0) {
+            *u2 = -(*u2);
+        }
+
+        const auto theta = 2.0 * std::atan2((*u1 - *u2).magnitude(), (*u1 + *u2).magnitude());
+        const auto sinTheta = std::sin(theta);
+
+        double scale1{};
+        double scale2{};
+
+        if (sinTheta < 1e-8) {
+            scale1 = 1.0 - tParam;
+            scale2 = tParam;
+        }
+        else {
+            scale1 = std::sin((1.0 - tParam) * theta) / sinTheta;
+            scale2 = std::sin(tParam * theta) / sinTheta;
+        }
+
+        const auto blended = (*u1 * scale1) + (*u2 * scale2);
+        const auto result = blended.normalized();
+        if (!result) {
+            return std::unexpected{ Status::InvalidCalculation };
+        }
+
+        return *result;
+    }
+
     constexpr bool Quaternion::operator==(const Quaternion& other) const noexcept {
         return
             (x == other.x) &&
@@ -830,86 +1278,6 @@ namespace Cgr
     // (double cover) while changing which side of the sphere is used.
     constexpr Quaternion Quaternion::operator-() const noexcept {
         return Quaternion{ -x, -y, -z, -w };
-    }
-
-    // Returns the shortest 3D rotation angle (in radians, within [0, pi]) 
-    // needed to rotate from q1 to q2. Automatically normalizes both inputs, 
-    // treats q and -q as the same orientation, and avoids precision loss at 
-    // tiny or 180-degree angles.
-    std::expected<double, Quaternion::Status> Quaternion::angleBetween(
-        const Quaternion& q1,
-        const Quaternion& q2) noexcept
-    {
-        if (!q1.isFinite() || !q2.isFinite()) {
-            return std::unexpected{ Status::InvalidArg };
-        }
-
-        const auto u1 = q1.normalized();
-        const auto u2 = q2.normalized();
-        if (!u1 || !u2) {
-            return std::unexpected{ Status::InvalidCalculation };
-        }
-
-        const auto difflength = (*u1 - *u2).magnitude();
-        const auto sumlength = (*u1 + *u2).magnitude();
-
-        const auto angle = 
-            2.0 * std::atan2(std::min(difflength, sumlength), std::max(difflength, sumlength));
-
-        if (!std::isfinite(angle)) {
-            return std::unexpected{ Status::InvalidCalculation };
-        }
-
-        return angle;
-    }
-
-    // Smoothly rotates from q1 to q2 at constant angular speed along the 
-    // direct spherical arc (great circle). Values of tParam outside 0.0 - 1.0 
-    // are allowed and continue rotating past the endpoints (extrapolation). 
-    // When shortestPath is true, takes the shorter arc (< 180 deg); when false, 
-    // preserves the input signs to follow the exact hemisphere path.
-    std::expected<Quaternion, Quaternion::Status> Quaternion::slerp(
-        const Quaternion& q1,
-        const Quaternion& q2,
-        const double tParam,
-        const bool shortestPath) noexcept
-    {
-        if (!q1.isFinite() || !q2.isFinite() || !std::isfinite(tParam)) {
-            return std::unexpected{ Status::InvalidArg };
-        }
-
-        const auto u1 = q1.normalized();
-        auto u2 = q2.normalized();
-        if (!u1 || !u2) {
-            return std::unexpected{ Status::InvalidCalculation };
-        }
-        
-        if (shortestPath && u1->dot(*u2) < 0.0) {
-            *u2 = -(*u2);
-        }
-
-        const auto theta = 2.0 * std::atan2((*u1 - *u2).magnitude(), (*u1 + *u2).magnitude());
-        const auto sinTheta = std::sin(theta);
-
-        double scale1{};
-        double scale2{};
-
-        if (sinTheta < 1e-8) {
-            scale1 = 1.0 - tParam;
-            scale2 = tParam;
-        }
-        else {
-            scale1 = std::sin((1.0 - tParam) * theta) / sinTheta;
-            scale2 = std::sin(tParam * theta) / sinTheta;
-        }
-
-        const auto blended = (*u1 * scale1) + (*u2 * scale2);
-        const auto result = blended.normalized();
-        if (!result) {
-            return std::unexpected{ Status::InvalidCalculation };
-        }
-
-        return *result;
     }
 }
 
